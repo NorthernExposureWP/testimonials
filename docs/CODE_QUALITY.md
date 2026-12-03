@@ -9,6 +9,5 @@ php composer analyse
 
 PHPStan is configured with a 512 MB memory limit because
 WordPress analysis can exceed PHP's default 128 MB CLI limit. It analyzes
-project-owned plugins under `wp-content/plugins/` and excludes the bundled
-WooCommerce plugin, Composer dependencies, and tests. The path remains valid
-before any custom plugin is added.
+project plugins under `wp-content/plugins/` and excludes `vendor/` and `tests/`.
+The analysis path remains valid before any custom plugin is added.

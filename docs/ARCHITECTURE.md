@@ -1,8 +1,16 @@
+## Project Layout
+
+- `public/` contains WordPress Core and is the web document root.
+- The project-level `wp-content/` directory is at the repository root.
+- Custom plugins belong in `wp-content/plugins/`; themes belong in `wp-content/themes/`.
+- Composer dependencies are managed from the repository root in `composer.json` and installed in the root `vendor/` directory.
+
 ## Project-level Composer Autoloading
 
-Composer is configured at the **project level**, not inside individual custom plugins.
-
-The project `composer.json` contains PSR-4 mappings for custom plugins, for example:
+Composer dependencies are managed at the **project level**, not separately inside
+each custom plugin. The root `composer.json` does not define PSR-4 mappings for
+custom plugins by default. Add a project-level mapping only when a plugin needs
+Composer autoloading, for example:
 
 ```json
 "autoload": {
@@ -12,13 +20,15 @@ The project `composer.json` contains PSR-4 mappings for custom plugins, for exam
 }
 ```
 
-The project-level Composer autoloader is loaded from `public/wp-config.php`:
+For mapped classes to autoload during WordPress execution, load the project-level
+Composer autoloader from the generated `public/wp-config.php`:
 
 ```php
 require_once dirname(__DIR__) . '/vendor/autoload.php';
 ```
 
-This is required because WP-CLI uses its **own Composer autoloader** inside the `wp-cli.phar`. It does not automatically use the project's `vendor/autoload.php`.
+This is also needed for WP-CLI: it uses its **own Composer autoloader** inside the
+`wp-cli.phar` and does not automatically load the project's `vendor/autoload.php`.
 
 Therefore, without the `require_once` above:
 
@@ -34,7 +44,8 @@ bool(false)
 
 even though the project's Composer autoloader works correctly.
 
-After adding or changing a PSR-4 mapping in `composer.json`, regenerate the Composer autoloader:
+After adding or changing a PSR-4 mapping in the root `composer.json`, regenerate
+the Composer autoloader:
 
 ```bash
 docker compose run --rm \
@@ -57,15 +68,18 @@ bool(true)
 
 ### Important rule for custom plugins
 
-Custom plugins **must not** contain their own `vendor/` directory or load Composer using:
+By convention, custom plugins should not contain their own `composer.json` or
+`vendor/` directory, or load Composer using:
 
 ```php
 require_once __DIR__ . '/vendor/autoload.php';
 ```
 
-The plugin relies on the project-level Composer autoloader being loaded by `wp-config.php`.
+Use the project-level Composer autoloader loaded by `wp-config.php`. A plugin-local
+Composer setup should be introduced only when a specific project requirement
+justifies that exception.
 
-When adding a new custom plugin:
+When a custom plugin needs Composer autoloading:
 
 1. Add its PSR-4 namespace to the root `composer.json`.
 2. Run `composer dump-autoload`.

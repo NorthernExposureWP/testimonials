@@ -1,10 +1,7 @@
-# WooCommerce 2026 Template
+# WordPress Plugin Development Template
 
-Minimal WooCommerce starter template for quickly creating new development stores.
-
-The template contains the Docker environment, WordPress, WooCommerce, and Composer setup.
-
-Store-specific data such as products, categories, orders, customers, and other test data is intentionally not included.
+Reusable local development environment for building and testing WordPress plugins.
+It provides WordPress Core, Docker, Composer, WP-CLI, and the default WordPress theme.
 
 ## Requirements
 
@@ -27,8 +24,8 @@ cd <repository-directory>
 cp .env.example .env
 ```
 
-The example database settings are `MYSQL_DATABASE=woocommerce`,
-`MYSQL_USER=woocommerce`, `MYSQL_PASSWORD=woocommerce`, and
+The example database settings are `MYSQL_DATABASE=wordpress`,
+`MYSQL_USER=wordpress`, `MYSQL_PASSWORD=wordpress`, and
 `MYSQL_ROOT_PASSWORD=root`. `MYSQL_ROOT_PASSWORD` configures the MySQL server's
 root account for MySQL administration; it is not used in the WordPress database
 configuration wizard. WordPress uses `MYSQL_DATABASE`, `MYSQL_USER`, and
@@ -85,23 +82,17 @@ define('WP_CONTENT_URL', 'http://localhost:8080/wp-content');
 Then complete the WordPress installation in the browser. The project-level
 `wp-content/` directory is exposed by Docker/Apache at `/wp-content/`.
 
-### 6. Activate WooCommerce
+## Project layout
 
-After completing the WordPress installation, activate WooCommerce as the final setup step.
+* `public/` contains WordPress Core and is the web document root.
+* `wp-content/` at the repository root contains project content, including plugins,
+  themes, and uploads. The setup above configures WordPress to use this directory.
+* `wp-content/themes/twentytwentyfive/` contains the default WordPress theme.
+* `docker/` contains the PHP, Apache, and local server configuration.
+* `bin/install.php` installs the Apache rewrite configuration during Composer setup.
+* `docs/` and `tests/` contain project architecture guidance and test locations.
 
-WooCommerce 11.1.2 is included in the repository:
-
-```text
-wp-content/plugins/woocommerce/
-```
-
-Activate it with WP-CLI:
-
-```bash
-./wpcli plugin activate woocommerce
-```
-
-The template does not create products, categories, customers, orders, or other store-specific data.
+The template does not include custom site provisioning or automatic site setup.
 
 ## WP-CLI
 
@@ -127,35 +118,35 @@ After adding or changing a custom namespace in `composer.json`:
 docker compose exec -e XDEBUG_MODE=off php composer dump-autoload
 ```
 
-Custom plugins must not contain their own `composer.json` or `vendor/` directory.
+Custom plugins should normally use the project-level Composer configuration and
+autoloader instead of maintaining their own `composer.json` or `vendor/`
+directory. A plugin-local Composer setup may be used when a specific project
+requirement justifies that exception.
 
 ## Template architecture
 
-The repository contains infrastructure for a WordPress/WooCommerce development environment.
+The repository contains a WordPress development environment for plugin projects.
 
 Committed:
 
 * Docker configuration;
-* WordPress installation;
-* WooCommerce;
+* WordPress Core in `public/`;
+* project-level WordPress content in `wp-content/`;
 * Composer configuration;
 * WP-CLI configuration;
-* the default theme.
+* the default WordPress theme;
+* PHPUnit and PHPStan configuration.
 
-Not included:
-
-* products;
-* product categories and attributes;
-* customers;
-* orders;
-* store-specific content;
-* educational/test plugins.
+No custom plugin scaffold or project-specific site content is included.
 
 ## Possible issues
 
 ### Image uploads
 
-If image uploads from the WordPress admin do not work correctly, uncomment the corresponding volume mapping in `compose.yaml` and rebuild:
+The optional `wordpress_uploads` volume in `compose.yaml` is commented out. If you
+enable it, set its service mount target to `/var/www/html/wp-content/uploads`,
+which is the active project content directory, and uncomment both the service
+mapping and the top-level volume declaration. Then rebuild:
 
 ```bash
 docker compose up -d --build
