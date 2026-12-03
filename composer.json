@@ -1,6 +1,8 @@
 {
-  "name": "wordpress-woocommerce/plugin-project-template",
+  "name": "northernexposure/wordpress-plugin-project-template",
+  "description": "Reusable WordPress development template for standalone plugin projects.",
   "type": "project",
+  "license": "GPL-2.0-or-later",
   "require": {
     "php": "^8.4",
     "johnpbloch/wordpress": "^7.1"

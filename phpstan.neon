@@ -8,6 +8,5 @@ parameters:
         - wp-content/plugins
 
     excludePaths:
-        - wp-content/plugins/woocommerce/**
         - vendor
         - tests

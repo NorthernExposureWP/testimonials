@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4202652e6607b58fa41d5a622497ddd7",
+    "content-hash": "5b2e2fd673712508a28cf7894f98eecc",
     "packages": [
         {
             "name": "johnpbloch/wordpress",
