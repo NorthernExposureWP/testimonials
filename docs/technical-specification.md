@@ -1,5 +1,4 @@
-> **Document status:** Business Requirements approved.
-> Technical architecture and implementation details are to be defined.
+> **Document status:** Business Requirements approved. Technical Specification draft awaiting final review.
 # Business Requirements
 ## Testimonials WordPress Plugin — v1.0.0
 
@@ -265,5 +264,158 @@ Server-side validation is mandatory.
 Email notifications to administrators about new testimonials are not included in v1.0.0.
 
 They are postponed until v1.1.0.
+
+---
+
+# Technical Specification
+
+## 1. Technical Overview and Compatibility
+
+Testimonials v1.0.0 is a standalone WordPress plugin for PHP 8.4. It uses WordPress APIs for content registration, post metadata, settings, permissions, rendering, HTTP requests, AJAX responses, sanitization, escaping, and internationalization wherever practical. It has no WooCommerce dependency.
+
+The plugin uses vanilla JavaScript only; it does not use jQuery or external JavaScript libraries. Frontend asynchronous requests use `fetch()` and WordPress `admin-ajax.php`. English is the source language. User-facing strings use WordPress internationalization APIs with the `testimonials` text domain.
+
+Symfony Coding Standard is the primary PHP style guide. WordPress conventions apply when interacting with WordPress APIs. No PHP-CS-Fixer, PHPCS/WPCS, or automated coding-style checker is planned.
+
+## 2. Repository and Release Architecture
+
+This repository is a complete WordPress development project. WordPress Core is in `public/`; project content is in the repository-level `wp-content/`. The plugin resides at `wp-content/plugins/testimonials/` and has the root namespace `NorthernExposure\Testimonials`.
+
+Two independent Composer configurations have separate responsibilities:
+
+- The repository root Composer configuration manages WordPress, shared development dependencies, and development tools.
+- The plugin Composer configuration manages plugin PSR-4 autoloading and dependencies required at runtime by the plugin.
+
+The plugin is self-contained. Its distributable includes its plugin-local `vendor/` directory and does not rely on the parent project's Composer configuration or root `vendor/`. PHPUnit, PHPStan, and other development tools belong to project-level development dependencies and are not duplicated in the plugin Composer configuration unless a genuine runtime dependency requires it.
+
+Documentation is kept in `docs/`. Source layout and exact class boundaries are implementation details.
+
+## 3. Plugin Bootstrap and Autoloading
+
+The main plugin file is the plugin entry point. It loads the plugin's own `vendor/autoload.php`, initializes plugin behavior, and registers activation and deactivation hooks. Plugin classes use the `NorthernExposure\Testimonials` namespace and plugin-local PSR-4 configuration. Runtime loading must not require the parent project's autoloader.
+
+The exact class breakdown and initialization mechanism may be selected during implementation while preserving these responsibilities and avoiding unnecessary abstractions.
+
+## 4. Plugin Lifecycle
+
+The main plugin file registers activation and deactivation hooks. The CPT is registered during normal plugin loading. Activation assigns the required capabilities to the Administrator role and flushes rewrite rules. Deactivation flushes rewrite rules. Capabilities granted during activation are retained after deactivation. Rewrite rules are not flushed on ordinary requests.
+
+## 5. Custom Post Type and Capabilities
+
+Register the `ne_testimonials` custom post type with `public => true`, `publicly_queryable => true`, `show_ui => true`, and `show_in_rest => true`. It has no archive and no taxonomies. Published testimonial permalinks use the `testimonials` rewrite slug.
+
+Configure the CPT with `capability_type => ['testimonial', 'testimonials']` and `map_meta_cap => true`. WordPress's `get_post_type_capabilities()` generates these meta capabilities:
+
+- `edit_testimonial`
+- `read_testimonial`
+- `delete_testimonial`
+
+It generates these primitive capabilities:
+
+- `edit_testimonials`
+- `edit_others_testimonials`
+- `publish_testimonials`
+- `read_private_testimonials`
+- `delete_testimonials`
+- `delete_private_testimonials`
+- `delete_published_testimonials`
+- `delete_others_testimonials`
+- `edit_private_testimonials`
+- `edit_published_testimonials`
+- `read`
+
+The installed WordPress core also generates the general primitive `read` capability when `map_meta_cap` is enabled; this is in addition to the ten testimonial-specific primitive capabilities listed above. `create_posts` defaults to `edit_testimonials`. During activation, grant the required testimonial-specific primitive capabilities to the Administrator role. The general `read` capability is part of the mapping but does not need to be explicitly granted by the plugin. Do not assign the three meta capabilities directly. Runtime authorization relies on capabilities, not role-name checks. Other users or roles may be granted capabilities manually. Capabilities are not removed on deactivation. Deletion uses WordPress's standard Trash behavior.
+
+Plugin business logic uses `pending` and `publish` only. Visitor submissions are created as `pending`; only `publish` testimonials appear publicly. WordPress retains responsibility for its normal post lifecycle and Trash mechanics.
+
+## 6. Data Model and Post Meta
+
+Each testimonial is a `ne_testimonials` post. Testimonial text is stored in `post_content`. `post_title` is generated from First Name and Last Name and is not independently editable. When either name changes, plugin logic updates the generated title. WordPress initially generates the slug from that title; later name changes preserve the existing slug. `post_date` stores the creation date and is editable by administrators.
+
+Register the following single-value fields through the WordPress Post Meta API. All have `show_in_rest => false`:
+
+| Field | Meta key | Type | Storage |
+|---|---|---|---|
+| First Name | `_ne_testimonial_first_name` | string | Required |
+| Last Name | `_ne_testimonial_last_name` | string | Required |
+| Email | `_ne_testimonial_email` | string | Required and private |
+| Company | `_ne_testimonial_company` | string | Empty string when omitted |
+
+Email is available to administrators and must never be rendered on the frontend. The shortcode is `[NE_TESTIMONIALS]`; the administrator creates its containing page manually. The plugin does not create that page.
+
+## 7. Admin Interface and Meta Box
+
+Use WordPress's standard post editing interface and CPT list table for testimonial management. The list table has Author, Excerpt, Status, and Date columns. The Status column communicates whether a testimonial is published or unpublished. Provide a status filter, sorting by date and author, and standard WordPress edit and Trash operations. Gutenberg remains enabled for `post_content`. Provide a custom server-rendered Meta Box for First Name, Last Name, Email, and Company; these fields are not available through the REST API.
+
+Saving follows the standard WordPress admin post-save flow. The same business validation and content rules apply to admin creation/editing and visitor submissions. Administrators can edit all four meta fields, testimonial text, status, and creation date. Initial creation date is assigned by WordPress; editing the date is available after creation. The generated title is maintained from the name fields and cannot be independently edited. The exact hooks and save callback are implementation choices.
+
+## 8. Settings Architecture
+
+Provide a dedicated settings page and store all settings together in the single WordPress option `ne_testimonials_settings`, using WordPress's options/settings APIs. The setting names and defaults are:
+
+| Setting | Default |
+|---|---|
+| Testimonials Page Title | `Testimonials` |
+| Testimonials Per Page | `10` |
+| Excerpt Length | `150` words |
+| Sorting Order | Newest first |
+| Allow Testimonial Submissions | Yes |
+| Enable CAPTCHA | No |
+| CAPTCHA Site Key | Empty |
+| CAPTCHA Secret Key | Empty |
+
+Validate setting values against their expected type and allowed choices when saving, and escape them for their output context. Do not add settings beyond those listed in the Business Requirements.
+
+## 9. Frontend Rendering and Shortcode
+
+The `[NE_TESTIMONIALS]` shortcode renders the configurable heading and a paginated list of published testimonials. Query order is newest first by default or oldest first as configured, based on `post_date`; page size defaults to 10. Display dates using the WordPress General Settings date format.
+
+Use the configurable word threshold (default 150) for excerpts. When content exceeds the threshold, render an excerpt, a `Show full text` link, and the complete content already in the HTML. Activating the link reveals the full content inline and removes the link; no further HTTP request or toggle-back behavior is required. Use vanilla JavaScript for this interaction.
+
+When submissions are enabled, render a `Write a testimonial` link and a form on the same page, hidden initially. The link reveals the form. When submissions are disabled, render neither. On success, display exactly: `Your testimonial has been submitted for review by our administrators.`
+
+Escape dynamic output according to its HTML, attribute, URL, or other context. Testimonial markup is restricted and sanitized as specified in Section 11.
+
+## 10. Submission and AJAX Flow
+
+Submit through `admin-ajax.php` and support authenticated and unauthenticated visitors. Include and verify a WordPress nonce as request-intent protection; it does not replace validation or capability checks where applicable. The endpoint checks the current submissions setting and rejects requests server-side when submissions are disabled, regardless of form visibility.
+
+The handler validates and sanitizes all request data, performs CAPTCHA verification when configured as required by Section 12, creates the testimonial with `wp_insert_post()` and `pending` status, and writes the four fields with the Post Meta API. Return results using WordPress JSON response helpers. Responses to visitors must not disclose sensitive internal error details. Repeated submissions with the same email address are allowed without a count limit.
+
+## 11. Validation, Sanitization, and Escaping
+
+Apply identical server-side business validation to frontend submissions and administrative creation/editing:
+
+| Field | Required | Maximum |
+|---|---:|---:|
+| First Name | Yes | 30 characters |
+| Last Name | Yes | 30 characters |
+| Email | Yes | 50 characters |
+| Company | No | 100 characters |
+| Testimonial text | Yes | 5000 characters |
+
+Email must pass email validation. HTML `maxlength` attributes may improve usability but do not replace server-side checks. Use appropriate WordPress sanitization and escaping APIs. For testimonial text, allow standard safe WordPress post-content markup with `wp_kses_post()` and apply the same content rules on frontend and admin saves.
+
+For the 5000-character testimonial text limit, process the text in this order: (1) remove actual HTML markup, (2) decode HTML entities, and (3) count Unicode characters with a multibyte-aware function such as `mb_strlen()`. The limit is characters, not bytes. Apply the same validation rules to frontend submissions and admin editing. Company is stored as an empty string when omitted. Validate before persistence, sanitize values appropriately, and escape only when rendering in the relevant output context.
+
+## 12. CAPTCHA Integration
+
+Support Google reCAPTCHA v3 with settings for enable/disable, Site Key, and Secret Key. CAPTCHA is disabled by default. Skip verification when disabled or when either key is missing. When enabled with both keys configured, perform server-side verification and require a score of at least 0.5; the score threshold is fixed and not configurable.
+
+Reject the submission if verification fails or the verification service is unavailable (fail closed). Use WordPress HTTP APIs for the server-side request. Do not expose keys or sensitive verification details in frontend output. Administrator email notifications are out of scope for v1.0.0.
+
+## 13. Testing and Static Analysis
+
+Unit tests use PHPUnit. Integration tests use PHPUnit with the WordPress Test Suite, which provides the isolated WordPress test environment. Loading the regular development site's `public/wp-load.php` is not a substitute for the WordPress Test Suite. The exact test database provisioning commands and test bootstrap wiring are implementation planning details.
+
+Use the project-level PHPStan with the WordPress extension. No PHPStan baseline is used. The current repository configuration analyzes plugin code under `wp-content/plugins/`, excludes `vendor/` and `tests/`, and sets analysis level 5 with a 512 MB memory limit through the Composer script. Keep development tooling at project level.
+
+## 14. Build and Release
+
+GitHub Actions run tests and build release artifacts. Pushing a `v*` tag builds the plugin release ZIP, including the plugin-local `vendor/`, and publishes it as a GitHub Release. The ZIP must be self-contained with respect to Composer and must not require the parent project's Composer files or root `vendor/`. Exact workflow jobs, archive filename, and build command are implementation planning details.
+
+## 15. Privacy and Operational Considerations
+
+Email is private testimonial data: keep it available to administrators for management, exclude it from frontend rendering and REST exposure, and avoid logging or returning it in public responses. Do not impose email uniqueness or submission-count restrictions. Store only current testimonial data; no edit history or audit log is required. Use WordPress Trash for deletion. Store CAPTCHA credentials as plugin settings and do not disclose them in rendered output or diagnostics. No administrator email notifications are included in this release.
 
 ---

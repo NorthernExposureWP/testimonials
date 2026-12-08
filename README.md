@@ -106,22 +106,22 @@ Use the project wrapper:
 
 The wrapper uses the project's `wp-cli.yml` configuration.
 
-## Composer autoload
+## Composer configuration
 
-Custom code uses the project-level Composer autoloader configured in
-`public/wp-config.php`. See
-[Project-level Composer Autoloading](docs/ARCHITECTURE.md) for details.
+The root Composer configuration manages WordPress and shared development
+dependencies. The root autoloader is loaded from `public/wp-config.php` for
+project-level code and tooling.
 
-After adding or changing a custom namespace in `composer.json`:
+Standalone plugins that are distributed independently manage their PSR-4
+autoloading and runtime dependencies in a plugin-local `composer.json`. The
+plugin's main file loads its own `vendor/autoload.php`; its release includes that
+`vendor/` directory and does not depend on the root Composer configuration or
+root `vendor/`. Keep PHPUnit, PHPStan, and other development tools in the root
+Composer configuration unless a true plugin runtime dependency exists.
 
-```bash
-docker compose exec -e XDEBUG_MODE=off php composer dump-autoload
-```
-
-Custom plugins should normally use the project-level Composer configuration and
-autoloader instead of maintaining their own `composer.json` or `vendor/`
-directory. A plugin-local Composer setup may be used when a specific project
-requirement justifies that exception.
+See [Composer Responsibilities](docs/ARCHITECTURE.md) for project guidance and
+the [technical specification](docs/technical-specification.md) for the
+Testimonials v1.0.0 architecture.
 
 ## Template architecture
 
