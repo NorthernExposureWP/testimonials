@@ -1,0 +1,11 @@
+{
+  "name": "northernexposure/testimonials",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "NorthernExposure\\Testimonials\\": "src/"
+    }
+  }
+}
