@@ -8,12 +8,19 @@ namespace NorthernExposure\Testimonials;
 final class Plugin
 {
 	/**
+	 * Validation error from the current testimonial editor submission, if any.
+	 */
+	private static ?\WP_Error $testimonial_save_error = null;
+
+	/**
 	 * Start the plugin.
 	 */
 	public static function init(): void
 	{
 		add_action( 'init', [ self::class, 'register_testimonial_post_type' ] );
 		add_action( 'add_meta_boxes_ne_testimonials', [ self::class, 'add_testimonial_meta_box' ] );
+		add_filter( 'wp_insert_post_data', [ self::class, 'filter_testimonial_post_data' ], 10, 4 );
+		add_action( 'save_post_ne_testimonials', [ self::class, 'save_testimonial_meta' ], 10, 2 );
 	}
 
 	/**
@@ -37,6 +44,8 @@ final class Plugin
 	 */
 	public static function render_testimonial_meta_box( \WP_Post $post ): void
 	{
+		wp_nonce_field( 'save_testimonial_' . $post->ID, '_ne_testimonial_nonce' );
+
 		$fields = [
 			'_ne_testimonial_first_name' => __( 'First Name', 'testimonials' ),
 			'_ne_testimonial_last_name'  => __( 'Last Name', 'testimonials' ),
@@ -53,6 +62,120 @@ final class Plugin
 			</p>
 			<?php
 		}
+	}
+
+	/**
+	 * Validate testimonial editor data and sanitize post content before persistence.
+	 *
+	 * @param array<string, mixed> $data Slashed and sanitized post data.
+	 * @param array<string, mixed> $postarr Sanitized post data.
+	 * @param array<string, mixed> $unsanitized_postarr Original post data.
+	 * @param bool                 $update Whether an existing post is being updated.
+	 * @return array<string, mixed> Post data ready for persistence.
+	 */
+	public static function filter_testimonial_post_data( array $data, array $postarr, array $unsanitized_postarr, bool $update ): array
+	{
+		if ( 'ne_testimonials' !== ( $data['post_type'] ?? '' ) || ! self::is_valid_testimonial_editor_request( $postarr ) ) {
+			return $data;
+		}
+
+		self::$testimonial_save_error = null;
+		$content                        = isset( $data['post_content'] ) && is_string( $data['post_content'] ) ? wp_unslash( $data['post_content'] ) : '';
+		$validated                      = TestimonialValidator::validate( self::get_testimonial_editor_fields( $content ) );
+
+		if ( is_wp_error( $validated ) ) {
+			self::$testimonial_save_error = $validated;
+			$post_id                      = isset( $postarr['ID'] ) ? (int) $postarr['ID'] : 0;
+			$existing_post                = $post_id > 0 ? get_post( $post_id ) : null;
+			$data['post_content']         = wp_slash( $existing_post instanceof \WP_Post ? $existing_post->post_content : '' );
+
+			return $data;
+		}
+
+		$data['post_content'] = wp_slash( $validated['content'] );
+
+		return $data;
+	}
+
+	/**
+	 * Persist validated testimonial metadata after the post has been saved.
+	 *
+	 * @param int     $post_id Saved post ID.
+	 * @param \WP_Post $post Saved post object.
+	 */
+	public static function save_testimonial_meta( int $post_id, \WP_Post $post ): void
+	{
+		if ( 'ne_testimonials' !== $post->post_type || ! self::is_valid_testimonial_editor_request( [ 'ID' => $post_id ] ) ) {
+			return;
+		}
+
+		if ( self::$testimonial_save_error instanceof \WP_Error ) {
+			self::$testimonial_save_error = null;
+
+			return;
+		}
+
+		$validated = TestimonialValidator::validate( self::get_testimonial_editor_fields( $post->post_content ) );
+
+		if ( is_wp_error( $validated ) ) {
+			return;
+		}
+
+		update_post_meta( $post_id, '_ne_testimonial_first_name', $validated['first_name'] );
+		update_post_meta( $post_id, '_ne_testimonial_last_name', $validated['last_name'] );
+		update_post_meta( $post_id, '_ne_testimonial_email', $validated['email'] );
+		update_post_meta( $post_id, '_ne_testimonial_company', $validated['company'] );
+	}
+
+	/**
+	 * Check that an editor request is authorized and is not an autosave or revision.
+	 *
+	 * @param array<string, mixed> $postarr Post data, optionally including an ID.
+	 */
+	private static function is_valid_testimonial_editor_request( array $postarr ): bool
+	{
+		if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_revision( isset( $postarr['ID'] ) ? (int) $postarr['ID'] : 0 ) ) {
+			return false;
+		}
+
+		$nonce = isset( $_POST['_ne_testimonial_nonce'] ) && is_string( $_POST['_ne_testimonial_nonce'] )
+			? sanitize_text_field( wp_unslash( $_POST['_ne_testimonial_nonce'] ) )
+			: '';
+
+		$post_id = isset( $postarr['ID'] ) ? (int) $postarr['ID'] : 0;
+
+		if ( ! wp_verify_nonce( $nonce, 'save_testimonial_' . $post_id ) ) {
+			return false;
+		}
+
+		return $post_id > 0
+			? current_user_can( 'edit_post', $post_id )
+			: current_user_can( 'edit_testimonials' );
+	}
+
+	/**
+	 * Get the unslashed fields submitted by the testimonial editor.
+	 *
+	 * @param string $content Testimonial content from the post data.
+	 * @return array<string, mixed> Testimonial fields for validation.
+	 */
+	private static function get_testimonial_editor_fields( string $content ): array
+	{
+		$fields = [
+			'first_name' => '_ne_testimonial_first_name',
+			'last_name'  => '_ne_testimonial_last_name',
+			'email'      => '_ne_testimonial_email',
+			'company'    => '_ne_testimonial_company',
+		];
+		$data   = [ 'content' => $content ];
+
+		foreach ( $fields as $key => $request_key ) {
+			$data[ $key ] = isset( $_POST[ $request_key ] ) && is_string( $_POST[ $request_key ] )
+				? wp_unslash( $_POST[ $request_key ] )
+				: '';
+		}
+
+		return $data;
 	}
 
 	/**
