@@ -23,12 +23,13 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
 ### Task 2.1 — Register the Testimonial Post Type
 
 - **Objective:** Register testimonials as a WordPress custom post type with the specified visibility and URL behavior.
-- **Scope:** Register `ne_testimonials` during normal plugin loading. Set `public`, `publicly_queryable`, `show_ui`, and `show_in_rest` to `true`; disable its archive and taxonomies; set the published permalink rewrite slug to `testimonials`. Configure `capability_type` as `['testimonial', 'testimonials']` and enable `map_meta_cap`.
+- **Scope:** Register `ne_testimonials` during normal plugin loading. Set `public`, `publicly_queryable`, `show_ui`, and `show_in_rest` to `true`; disable its archive and taxonomies; set the published permalink rewrite slug to `testimonials`. Configure `capability_type` as `['testimonial', 'testimonials']` and enable `map_meta_cap`. Define explicit administrative labels, including `menu_name` as “Testimonials,” plus singular and action labels such as “Testimonial,” “Add New Testimonial,” and “Edit Testimonial,” using the `testimonials` text domain.
 - **Dependencies:** Stage 1 Tasks 1.1–1.4 (plugin files, entry point, and initialization).
 - **Acceptance Criteria:**
   - WordPress registers `ne_testimonials` with the specified settings.
   - It has no archive or taxonomies, and published testimonials use the `testimonials` URL slug.
   - Its capabilities are generated using the specified capability type and meta capability mapping.
+  - The admin sidebar and post type screens use the specified testimonial labels rather than the default “Posts” labels.
   - Registration does not flush rewrite rules on ordinary requests.
 
 ### Task 2.2 — Grant Testimonial Capabilities on Activation

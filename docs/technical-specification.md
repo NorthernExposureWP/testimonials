@@ -302,7 +302,7 @@ The main plugin file registers activation and deactivation hooks. The CPT is reg
 
 ## 5. Custom Post Type and Capabilities
 
-Register the `ne_testimonials` custom post type with `public => true`, `publicly_queryable => true`, `show_ui => true`, and `show_in_rest => true`. It has no archive and no taxonomies. Published testimonial permalinks use the `testimonials` rewrite slug.
+Register the `ne_testimonials` custom post type with `public => true`, `publicly_queryable => true`, `show_ui => true`, and `show_in_rest => true`. It has no archive and no taxonomies. Published testimonial permalinks use the `testimonials` rewrite slug. Define explicit administrative labels so the sidebar menu is “Testimonials” and the post type screens use testimonial-specific singular and action labels, including “Testimonial,” “Add New Testimonial,” and “Edit Testimonial,” instead of WordPress's default “Posts” labels. Use the `testimonials` text domain for translatable labels.
 
 Configure the CPT with `capability_type => ['testimonial', 'testimonials']` and `map_meta_cap => true`. WordPress's `get_post_type_capabilities()` generates these meta capabilities:
 
