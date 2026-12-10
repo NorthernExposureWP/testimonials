@@ -82,17 +82,38 @@ final class Plugin
 		self::$testimonial_save_error = null;
 		$content                        = isset( $data['post_content'] ) && is_string( $data['post_content'] ) ? wp_unslash( $data['post_content'] ) : '';
 		$validated                      = TestimonialValidator::validate( self::get_testimonial_editor_fields( $content ) );
+		$post_id                        = isset( $postarr['ID'] ) ? (int) $postarr['ID'] : 0;
+		$existing_post                  = $post_id > 0 ? get_post( $post_id ) : null;
 
 		if ( is_wp_error( $validated ) ) {
 			self::$testimonial_save_error = $validated;
-			$post_id                      = isset( $postarr['ID'] ) ? (int) $postarr['ID'] : 0;
-			$existing_post                = $post_id > 0 ? get_post( $post_id ) : null;
 			$data['post_content']         = wp_slash( $existing_post instanceof \WP_Post ? $existing_post->post_content : '' );
+			$data['post_title']           = wp_slash( $existing_post instanceof \WP_Post ? $existing_post->post_title : '' );
 
 			return $data;
 		}
 
 		$data['post_content'] = wp_slash( $validated['content'] );
+		$data['post_title']   = wp_slash( trim( $validated['first_name'] . ' ' . $validated['last_name'] ) );
+
+		$previous_first_name = $post_id > 0 ? get_post_meta( $post_id, '_ne_testimonial_first_name', true ) : '';
+		$previous_last_name  = $post_id > 0 ? get_post_meta( $post_id, '_ne_testimonial_last_name', true ) : '';
+		$names_changed       = $previous_first_name !== $validated['first_name'] || $previous_last_name !== $validated['last_name'];
+		$is_initial_save     = ! $update || ( '' === $previous_first_name && '' === $previous_last_name );
+
+		if ( $is_initial_save ) {
+			$data['post_name'] = wp_slash(
+				wp_unique_post_slug(
+					sanitize_title( trim( $validated['first_name'] . ' ' . $validated['last_name'] ) ),
+					$post_id,
+					isset( $data['post_status'] ) ? (string) wp_unslash( $data['post_status'] ) : 'draft',
+					(string) wp_unslash( $data['post_type'] ),
+					isset( $data['post_parent'] ) ? (int) wp_unslash( $data['post_parent'] ) : 0
+				)
+			);
+		} elseif ( $names_changed && $existing_post instanceof \WP_Post ) {
+			$data['post_name'] = wp_slash( $existing_post->post_name );
+		}
 
 		return $data;
 	}
@@ -210,6 +231,7 @@ final class Plugin
 				'map_meta_cap'       => true,
 			]
 		);
+		remove_post_type_support( 'ne_testimonials', 'title' );
 
 		foreach (
 			[
