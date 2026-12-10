@@ -47,5 +47,24 @@ final class Plugin
 				'map_meta_cap'       => true,
 			]
 		);
+
+		foreach (
+			[
+				'_ne_testimonial_first_name',
+				'_ne_testimonial_last_name',
+				'_ne_testimonial_email',
+				'_ne_testimonial_company',
+			] as $meta_key
+		) {
+			register_post_meta(
+				'ne_testimonials',
+				$meta_key,
+				[
+					'type'         => 'string',
+					'single'       => true,
+					'show_in_rest' => false,
+				]
+			);
+		}
 	}
 }

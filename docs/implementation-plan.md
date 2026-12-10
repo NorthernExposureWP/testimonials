@@ -71,6 +71,82 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
 - **Expected outcome:** Testimonial fields, generated titles, validation, and persistence follow the Technical Specification.
 - **Main scope:** Post metadata, administrative Meta Box, generated titles, shared validation rules, and data persistence.
 
+### Task 3.1 — Register Testimonial Metadata
+
+- **Objective:** Define the four testimonial fields in WordPress's Post Meta API.
+- **Scope:** Register First Name (`_ne_testimonial_first_name`), Last Name (`_ne_testimonial_last_name`), Email (`_ne_testimonial_email`), and Company (`_ne_testimonial_company`) as single-value string metadata for `ne_testimonials`. Set `show_in_rest` to `false` for all four fields.
+- **Dependencies:** Stage 2, including registration of the `ne_testimonials` post type.
+- **Acceptance Criteria:**
+  - WordPress recognizes all four fields as single-value string metadata for testimonials.
+  - None of the fields is exposed through the REST API.
+  - Email remains available for administrative management.
+
+### Task 3.2 — Add the Administrative Testimonial Meta Box
+
+- **Objective:** Let administrators manage testimonial author details in the standard post editor.
+- **Scope:** Add a server-rendered Meta Box for First Name, Last Name, Email, and Company. Support creating and editing testimonials, provide appropriate labels and context-specific output escaping, and keep testimonial text in the standard `post_content` editor.
+- **Dependencies:** Task 3.1; Stage 2 post type registration and capabilities.
+- **Acceptance Criteria:**
+  - The four fields appear in the `ne_testimonials` editor.
+  - Administrators can enter and edit all four values.
+  - Testimonial text remains editable through the standard editor.
+  - Email is available in the admin editor but is not rendered on the frontend.
+
+### Task 3.3 — Implement Shared Testimonial Validation and Sanitization
+
+- **Objective:** Apply the specification's business rules consistently to testimonial data.
+- **Scope:** Provide reusable server-side validation and appropriate sanitization for administrative creation and editing, designed for reuse by frontend submissions. Require First Name (30 characters), Last Name (30), Email (50 and valid), and Testimonial Text (5000); allow optional Company up to 100 characters. For testimonial text, validate the character limit after removing HTML markup, decoding entities, and counting Unicode characters. Preserve allowed post-content markup using `wp_kses_post()`. Store omitted Company as an empty string.
+- **Dependencies:** Stage 1 plugin bootstrap; validation must be callable by both the admin save flow and the later frontend submission flow.
+- **Acceptance Criteria:**
+  - Server-side validation enforces all required fields, limits, and email validity.
+  - Testimonial text length is measured in Unicode characters using the specified processing order, not bytes.
+  - Safe post-content markup is permitted and unsafe markup is sanitized appropriately.
+  - Company is optional and stored as an empty string when omitted.
+  - The same validation rules can be used for admin saves and frontend submissions.
+
+### Task 3.4 — Persist Administrative Testimonial Data
+
+- **Objective:** Save valid testimonial data through the standard WordPress admin post-save flow.
+- **Scope:** Save the four Meta Box values through the Post Meta API and testimonial text through `post_content`. Integrate shared validation and sanitization. Respect WordPress save contexts and authorization protections. Support editing status and creation date through the standard editor; WordPress assigns the initial creation date.
+- **Dependencies:** Tasks 3.1–3.3; Stage 2 capabilities.
+- **Acceptance Criteria:**
+  - Valid admin-created and edited testimonials persist the four meta values and testimonial text.
+  - Invalid data is not persisted as valid testimonial data.
+  - Initial creation date is assigned by WordPress and can be edited by administrators after creation.
+  - Administrators can manage testimonial status through the standard editor.
+
+### Task 3.5 — Maintain Generated Testimonial Titles
+
+- **Objective:** Keep each testimonial title synchronized with its author's name.
+- **Scope:** Generate `post_title` from First Name and Last Name on creation and whenever either name changes. Prevent independent title editing. Allow WordPress to generate the initial slug from the title and preserve the existing slug on later name changes.
+- **Dependencies:** Tasks 3.1, 3.2, and 3.4.
+- **Acceptance Criteria:**
+  - A new testimonial's title is generated from its first and last name.
+  - Changing either name updates the title.
+  - The title cannot be independently edited.
+  - A later name change does not replace the existing slug.
+
+### Task 3.6 — Complete the Testimonial Admin List Table
+
+- **Objective:** Provide the specified overview and routine management controls for testimonials.
+- **Scope:** Configure the CPT list table to show Author, Excerpt, Status, and Date; communicate published versus unpublished status; provide a status filter and sorting by date and author. Retain standard WordPress edit and Trash operations.
+- **Dependencies:** Stage 2 post type registration; Task 3.4 for saved data and status behavior.
+- **Acceptance Criteria:**
+  - The list table includes the four specified columns.
+  - The Status column distinguishes published from unpublished testimonials.
+  - Administrators can filter by status and sort by date and author.
+  - Standard edit and Trash operations work.
+
+### Task 3.7 — Verify Stage 3 Data Management
+
+- **Objective:** Confirm administrative data management follows the specification.
+- **Scope:** Verify metadata registration, Meta Box behavior, validation and sanitization, persistence, generated titles and slug handling, and list table controls. Add relevant tests in the project's existing PHPUnit structure and run applicable syntax checks and PHPStan analysis. Integration coverage should use the WordPress Test Suite when available; the regular development site's `public/wp-load.php` is not a substitute.
+- **Dependencies:** Tasks 3.1–3.6.
+- **Acceptance Criteria:**
+  - Tests or documented checks cover the acceptance criteria for Tasks 3.1–3.6.
+  - Relevant PHP syntax checks and PHPStan analysis pass.
+  - Verification uses the documented test setup, and any behavior that cannot be verified is recorded.
+
 ### Stage 4 — Plugin Settings
 
 - **Objective:** Provide the agreed administrative settings and persist validated values.
