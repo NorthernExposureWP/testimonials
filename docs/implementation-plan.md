@@ -146,6 +146,11 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
   - Tests or documented checks cover the acceptance criteria for Tasks 3.1–3.6.
   - Relevant PHP syntax checks and PHPStan analysis pass.
   - Verification uses the documented test setup, and any behavior that cannot be verified is recorded.
+- **Verification Results (2026-12-10):**
+  - Added five PHPUnit unit tests for required values, email validity, name/email/company limits, optional Company normalization, allowed and unsafe markup, and Unicode/entity-aware testimonial text limits. The Unit suite passed with 5 tests and 23 assertions.
+  - Read-only WP-CLI checks confirmed registration of all four meta keys as single-value strings with REST exposure disabled, all four Meta Box controls, the Author/Excerpt/Status/Date columns, sortable Author and Date columns, first-name/last-name author sort query configuration, and generated title/initial slug values from submitted names.
+  - PHP syntax checks passed for `Plugin.php`, `TestimonialValidator.php`, and the new unit test. PHPStan and `git diff --check` passed.
+  - The project does not provide a WordPress Test Suite environment. The existing PHPUnit bootstrap loads the regular development site, so no integration claim is made. Persistence through the admin save flow, preservation of a stored slug after later name changes, and list-table interactions in the admin UI remain unverified in the WordPress Test Suite.
 
 ### Stage 4 — Plugin Settings
 

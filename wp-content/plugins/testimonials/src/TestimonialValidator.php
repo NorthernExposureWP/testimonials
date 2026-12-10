@@ -41,9 +41,18 @@ final class TestimonialValidator
 				);
 			}
 
-			$value = 'email' === $key ? sanitize_email( $value ) : sanitize_text_field( $value );
+			$raw_value = $value;
+			$value     = 'email' === $key ? sanitize_email( $value ) : sanitize_text_field( $value );
 
 			if ( $field['required'] && '' === $value ) {
+				if ( 'email' === $key && '' !== trim( $raw_value ) ) {
+					return new \WP_Error(
+						'invalid_testimonial_email',
+						__( 'Please enter a valid email address.', 'testimonials' ),
+						[ 'status' => 400, 'field' => $key ]
+					);
+				}
+
 				return new \WP_Error(
 					'missing_testimonial_field',
 					sprintf(
