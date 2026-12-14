@@ -11,22 +11,59 @@ require_once dirname( __DIR__, 2 ) . '/wp-content/plugins/testimonials/vendor/au
 
 final class TestimonialValidatorTest extends TestCase
 {
-	public function test_it_sanitizes_fields_and_preserves_allowed_markup(): void
+	public function test_it_sanitizes_fields_and_normalizes_plain_text(): void
 	{
 		$result = TestimonialValidator::validate(
 			[
 				'first_name' => ' Ada ',
 				'last_name'  => 'Lovelace',
 				'email'      => 'ada@example.com',
-				'content'    => '<p>A <strong>kind</strong> testimonial.</p><script>alert(1)</script>',
+				'content'    => "\r\n A kind\r\ntestimonial. \r\n",
 			]
 		);
 
 		self::assertIsArray( $result );
 		self::assertSame( 'Ada', $result['first_name'] );
 		self::assertSame( '', $result['company'] );
-		self::assertStringContainsString( '<strong>kind</strong>', $result['content'] );
-		self::assertStringNotContainsString( '<script', $result['content'] );
+		self::assertSame( "A kind\ntestimonial.", $result['content'] );
+	}
+
+	public function test_it_rejects_actual_html_markup_without_stripping_it(): void
+	{
+		$content = '<strong>Text</strong>';
+		$result  = TestimonialValidator::validate( $this->validData( [ 'content' => $content ] ) );
+
+		self::assertInstanceOf( \WP_Error::class, $result );
+		self::assertSame( 'invalid_testimonial_markup', $result->get_error_code() );
+		self::assertSame( 'content', $result->get_error_data()['field'] );
+	}
+
+	public function test_it_accepts_comparison_symbols_and_entity_text_as_plain_text(): void
+	{
+		foreach ( [ '1 < 2', '5 > 3', '&lt;strong&gt;' ] as $content ) {
+			$result = TestimonialValidator::validate( $this->validData( [ 'content' => $content ] ) );
+
+			self::assertIsArray( $result, $content );
+			self::assertSame( $content, $result['content'] );
+		}
+	}
+
+	public function test_it_preserves_backslashes_in_unslashed_testimonial_text(): void
+	{
+		$content = "It's a C:\\Temp path.";
+		$result  = TestimonialValidator::validate( $this->validData( [ 'content' => $content ] ) );
+
+		self::assertIsArray( $result );
+		self::assertSame( $content, $result['content'] );
+	}
+
+	public function test_it_rejects_empty_text_after_trimming(): void
+	{
+		$result = TestimonialValidator::validate( $this->validData( [ 'content' => " \r\n\t " ] ) );
+
+		self::assertInstanceOf( \WP_Error::class, $result );
+		self::assertSame( 'missing_testimonial_field', $result->get_error_code() );
+		self::assertSame( 'content', $result->get_error_data()['field'] );
 	}
 
 	public function test_it_requires_all_required_fields(): void
@@ -62,9 +99,9 @@ final class TestimonialValidatorTest extends TestCase
 		}
 	}
 
-	public function test_it_counts_unicode_characters_after_removing_markup_and_decoding_entities(): void
+	public function test_it_counts_unicode_characters_in_normalized_plain_text(): void
 	{
-		$valid_content = '<p>' . str_repeat( 'é', 5000 ) . '</p>';
+		$valid_content = str_repeat( 'é', 5000 );
 		$valid_result  = TestimonialValidator::validate( $this->validData( [ 'content' => $valid_content ] ) );
 
 		self::assertIsArray( $valid_result );
@@ -74,7 +111,12 @@ final class TestimonialValidatorTest extends TestCase
 		self::assertInstanceOf( \WP_Error::class, $invalid_result );
 		self::assertSame( 'testimonial_field_too_long', $invalid_result->get_error_code() );
 
-		$entity_result = TestimonialValidator::validate( $this->validData( [ 'content' => str_repeat( '&amp;', 5001 ) ] ) );
+		$valid_entity_text   = str_repeat( '&lt;', 1250 );
+		$valid_entity_result = TestimonialValidator::validate( $this->validData( [ 'content' => $valid_entity_text ] ) );
+		self::assertIsArray( $valid_entity_result );
+		self::assertSame( $valid_entity_text, $valid_entity_result['content'] );
+
+		$entity_result = TestimonialValidator::validate( $this->validData( [ 'content' => str_repeat( '&lt;', 1251 ) ] ) );
 		self::assertInstanceOf( \WP_Error::class, $entity_result );
 		self::assertSame( 'testimonial_field_too_long', $entity_result->get_error_code() );
 	}

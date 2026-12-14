@@ -8,12 +8,12 @@ namespace NorthernExposure\Testimonials;
 final class TestimonialValidator
 {
 	/**
-	 * Validate and sanitize testimonial fields.
+	 * Validate and sanitize unslashed testimonial fields.
 	 *
 	 * Expected keys are `first_name`, `last_name`, `email`, `company`, and `content`.
 	 * The returned array contains the same keys with sanitized string values.
 	 *
-	 * @param array<string, mixed> $data Untrusted testimonial field data.
+	 * @param array<string, mixed> $data Unslashed, untrusted testimonial field data.
 	 * @return array{first_name: string, last_name: string, email: string, company: string, content: string}|\WP_Error Sanitized data or the first validation error.
 	 */
 	public static function validate( array $data ): array|\WP_Error
@@ -98,8 +98,15 @@ final class TestimonialValidator
 			);
 		}
 
-		$text_content = html_entity_decode( wp_strip_all_tags( $content ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-		$text_content = trim( $text_content );
+		$text_content = trim( str_replace( [ "\r\n", "\r" ], "\n", $content ) );
+
+		if ( $text_content !== wp_strip_all_tags( $text_content ) ) {
+			return new \WP_Error(
+				'invalid_testimonial_markup',
+				__( 'Testimonial Text must not contain HTML markup.', 'testimonials' ),
+				[ 'status' => 400, 'field' => 'content' ]
+			);
+		}
 
 		if ( '' === $text_content ) {
 			return new \WP_Error(
@@ -117,7 +124,7 @@ final class TestimonialValidator
 			);
 		}
 
-		$validated['content'] = wp_kses_post( $content );
+		$validated['content'] = $text_content;
 
 		return $validated;
 	}
