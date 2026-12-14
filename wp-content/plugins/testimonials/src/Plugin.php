@@ -13,10 +13,18 @@ final class Plugin
 	private static ?\WP_Error $testimonial_save_error = null;
 
 	/**
+	 * Validation result for the current authorized testimonial admin save request.
+	 *
+	 * @var array{post_id: int, operation: 'create'|'update', result: array{first_name: string, last_name: string, email: string, company: string, content: string}|\WP_Error}|null
+	 */
+	private static ?array $testimonial_admin_validation = null;
+
+	/**
 	 * Start the plugin.
 	 */
 	public static function init(): void
 	{
+		add_action( 'admin_init', [ self::class, 'intercept_testimonial_admin_save' ], 1 );
 		add_action( 'init', [ self::class, 'register_testimonial_post_type' ] );
 		add_filter( 'rest_pre_insert_ne_testimonials', [ self::class, 'reject_testimonial_rest_write' ], 10, 3 );
 		add_filter( 'use_block_editor_for_post_type', [ self::class, 'disable_testimonial_block_editor' ], 10, 2 );
@@ -28,6 +36,82 @@ final class Plugin
 		add_action( 'restrict_manage_posts', [ self::class, 'render_testimonial_status_filter' ], 10, 2 );
 		add_filter( 'manage_edit-ne_testimonials_sortable_columns', [ self::class, 'filter_testimonial_sortable_columns' ] );
 		add_action( 'pre_get_posts', [ self::class, 'sort_testimonials_by_author' ] );
+	}
+
+	/**
+	 * Validate an authorized classic testimonial edit request before core dispatches it.
+	 */
+	public static function intercept_testimonial_admin_save(): void
+	{
+		global $pagenow;
+
+		$request_method = $_SERVER['REQUEST_METHOD'] ?? '';
+		$request_action = isset( $_POST['action'] ) && is_string( $_POST['action'] )
+			? wp_unslash( $_POST['action'] )
+			: '';
+
+		if (
+			! isset( $pagenow ) || 'post.php' !== $pagenow ||
+			'POST' !== $request_method ||
+			'editpost' !== $request_action
+		) {
+			return;
+		}
+
+		if ( ! isset( $_POST['post_ID'] ) || ! is_scalar( $_POST['post_ID'] ) ) {
+			return;
+		}
+
+		$post_id = absint( wp_unslash( $_POST['post_ID'] ) );
+		$post    = get_post( $post_id );
+
+		if ( ! $post instanceof \WP_Post || 'ne_testimonials' !== $post->post_type ) {
+			return;
+		}
+
+		$operation = 'auto-draft' === $post->post_status ? 'create' : 'update';
+		$nonce     = isset( $_POST['_wpnonce'] ) && is_string( $_POST['_wpnonce'] )
+			? wp_unslash( $_POST['_wpnonce'] )
+			: '';
+		$meta_nonce = isset( $_POST['_ne_testimonial_nonce'] ) && is_string( $_POST['_ne_testimonial_nonce'] )
+			? wp_unslash( $_POST['_ne_testimonial_nonce'] )
+			: '';
+
+		if (
+			! wp_verify_nonce( $nonce, 'update-post_' . $post_id ) ||
+			! wp_verify_nonce( $meta_nonce, 'save_testimonial_' . $post_id )
+		) {
+			return;
+		}
+
+		$can_manage = 'create' === $operation
+			? current_user_can( 'edit_testimonials' )
+			: current_user_can( 'edit_post', $post_id );
+
+		if ( ! $can_manage ) {
+			return;
+		}
+
+		$request_fields = [
+			'first_name' => '_ne_testimonial_first_name',
+			'last_name'  => '_ne_testimonial_last_name',
+			'email'      => '_ne_testimonial_email',
+			'company'    => '_ne_testimonial_company',
+			'content'    => 'content',
+		];
+		$data           = [];
+
+		foreach ( $request_fields as $field => $request_key ) {
+			$data[ $field ] = isset( $_POST[ $request_key ] )
+				? wp_unslash( $_POST[ $request_key ] )
+				: '';
+		}
+
+		self::$testimonial_admin_validation = [
+			'post_id'   => $post_id,
+			'operation' => $operation,
+			'result'    => TestimonialValidator::validate( $data ),
+		];
 	}
 
 	/**
