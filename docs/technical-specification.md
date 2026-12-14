@@ -302,7 +302,7 @@ The main plugin file registers activation and deactivation hooks. The CPT is reg
 
 ## 5. Custom Post Type and Capabilities
 
-Register the `ne_testimonials` custom post type with `public => true`, `publicly_queryable => true`, `show_ui => true`, and `show_in_rest => true`. It has no archive and no taxonomies. Published testimonial permalinks use the `testimonials` rewrite slug. Define explicit administrative labels so the sidebar menu is “Testimonials” and the post type screens use testimonial-specific singular and action labels, including “Testimonial,” “Add New Testimonial,” and “Edit Testimonial,” instead of WordPress's default “Posts” labels. Use the `testimonials` text domain for translatable labels.
+Register the `ne_testimonials` custom post type with `public => true`, `publicly_queryable => true`, `show_ui => true`, and `show_in_rest => true`. Keep public REST reads enabled, but reject REST API create and update operations for this post type through `rest_pre_insert_ne_testimonials`; REST writes are not part of the plugin requirements. It has no archive and no taxonomies. Published testimonial permalinks use the `testimonials` rewrite slug. Define explicit administrative labels so the sidebar menu is “Testimonials” and the post type screens use testimonial-specific singular and action labels, including “Testimonial,” “Add New Testimonial,” and “Edit Testimonial,” instead of WordPress's default “Posts” labels. Use the `testimonials` text domain for translatable labels.
 
 Configure the CPT with `capability_type => ['testimonial', 'testimonials']` and `map_meta_cap => true`. WordPress's `get_post_type_capabilities()` generates these meta capabilities:
 
@@ -330,7 +330,7 @@ Plugin business logic uses `pending` and `publish` only. Visitor submissions are
 
 ## 6. Data Model and Post Meta
 
-Each testimonial is a `ne_testimonials` post. Testimonial text is stored in `post_content`. `post_title` is generated from First Name and Last Name and is not independently editable. When either name changes, plugin logic updates the generated title. WordPress initially generates the slug from that title; later name changes preserve the existing slug. `post_date` stores the creation date and is editable by administrators.
+Each testimonial is a `ne_testimonials` post. Plain-text testimonial text is stored in `post_content`. `post_title` is generated from First Name and Last Name and is not independently editable. When either name changes, plugin logic updates the generated title. For a new testimonial, WordPress generates the initial slug from that title. Later name changes preserve the existing `post_name`. `post_date` stores the creation date and is editable by administrators.
 
 Register the following single-value fields through the WordPress Post Meta API. All have `show_in_rest => false`:
 
@@ -345,9 +345,13 @@ Email is available to administrators and must never be rendered on the frontend.
 
 ## 7. Admin Interface and Meta Box
 
-Use WordPress's standard post editing interface and CPT list table for testimonial management. The list table has Author, Excerpt, Status, and Date columns. The Status column communicates whether a testimonial is published or unpublished. Provide a status filter, sorting by date and author, and standard WordPress edit and Trash operations. Gutenberg remains enabled for `post_content`. Provide a custom server-rendered Meta Box for First Name, Last Name, Email, and Company; these fields are not available through the REST API.
+Use WordPress's standard post editing interface and CPT list table for testimonial management. The list table has Author, Excerpt, Status, and Date columns. The Status column communicates whether a testimonial is published or unpublished. Provide a status filter, sorting by date and author, and standard WordPress edit and Trash operations. Disable Gutenberg for `ne_testimonials` and remove its standard editor support. Provide a custom server-rendered Meta Box containing First Name, Last Name, Email, Company, and a textarea for testimonial text. The four metadata fields are not available through the REST API. The textarea edits `post_content`.
 
-Saving follows the standard WordPress admin post-save flow. The same business validation and content rules apply to admin creation/editing and visitor submissions. Administrators can edit all four meta fields, testimonial text, status, and creation date. Initial creation date is assigned by WordPress; editing the date is available after creation. The generated title is maintained from the name fields and cannot be independently edited. The exact hooks and save callback are implementation choices.
+Intercept classic `post.php?action=editpost` submissions on `admin_init`, before WordPress dispatches its core edit handler. Identify only testimonial submissions, verify the standard WordPress update nonce and the plugin meta box nonce, and check the user's edit or create capability. Validate and sanitize all five fields before WordPress processes the save. On failure, retain only whitelisted field and error identifiers in a one-time transient addressed by an opaque token, redirect to the appropriate testimonial screen, and exit before the core handler. Display the mapped field-specific notice only on an authorized testimonial edit screen.
+
+On success, retain validated, normalized, unslashed values in request-local state. Assign `wp_slash( $validated_content )` to `$_POST['content']` and `wp_slash( $generated_title )` to `$_POST['post_title']` before the normal `edit_post()` → `_wp_translate_postdata()` → `wp_update_post()` flow. For an existing testimonial, supply its existing `post_name`, slashed with `wp_slash()`, so name changes do not alter its slug. For the auto-draft used by Add New, omit `post_name` so WordPress can generate the initial slug from the generated title when the post is saved with a status that permits slug generation. In `save_post_ne_testimonials`, use the retained validated values to update the four existing metadata fields without revalidating raw request input. Scope state to the intercepted operation and expected post ID, and consume/clear it before metadata writes to prevent reuse during nested or unrelated saves. Pass metadata values to `update_post_meta()` using `wp_slash()`.
+
+The same business validation and content rules apply to admin creation/editing and visitor submissions. Administrators can edit all four meta fields, testimonial text, status, and creation date. Initial creation date is assigned by WordPress; editing the date is available after creation. The generated title is maintained from the name fields and cannot be independently edited.
 
 ## 8. Settings Architecture
 
@@ -394,9 +398,9 @@ Apply identical server-side business validation to frontend submissions and admi
 | Company | No | 100 characters |
 | Testimonial text | Yes | 5000 characters |
 
-Email must pass email validation. HTML `maxlength` attributes may improve usability but do not replace server-side checks. Use appropriate WordPress sanitization and escaping APIs. For testimonial text, allow standard safe WordPress post-content markup with `wp_kses_post()` and apply the same content rules on frontend and admin saves.
+Email must pass email validation. HTML `maxlength` attributes may improve usability but do not replace server-side checks. Use appropriate WordPress sanitization and escaping APIs. Testimonial text is plain text: reject actual HTML markup rather than stripping it or allowing it through `wp_kses_post()`. Normalize line endings, preserve internal line breaks, and trim surrounding whitespace. Reject empty text and count the resulting text with a Unicode-aware function such as `mb_strlen( $text, 'UTF-8' )`; enforce the 5000-character maximum. The limit is characters, not bytes. Apply the same validation and sanitization procedure to frontend submissions and admin editing. Company is stored as an empty string when omitted. Validate all fields before persistence, sanitize values appropriately, and escape plain text for the output context while preserving line breaks when rendering.
 
-For the 5000-character testimonial text limit, process the text in this order: (1) remove actual HTML markup, (2) decode HTML entities, and (3) count Unicode characters with a multibyte-aware function such as `mb_strlen()`. The limit is characters, not bytes. Apply the same validation rules to frontend submissions and admin editing. Company is stored as an empty string when omitted. Validate before persistence, sanitize values appropriately, and escape only when rendering in the relevant output context.
+Keep validated values unslashed in request-local state. When supplying validated content and title to the classic admin form data consumed by WordPress, use `wp_slash()` because core's form processing and post APIs expect slashed request data and unslash it at the database boundary. Likewise, pass `wp_slash()`ed validated metadata values to `update_post_meta()`, which unslashes values internally. Do not unslash validated state again. This preserves literal quotes, backslashes, and multiline text.
 
 ## 12. CAPTCHA Integration
 

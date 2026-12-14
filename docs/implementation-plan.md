@@ -23,10 +23,11 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
 ### Task 2.1 — Register the Testimonial Post Type
 
 - **Objective:** Register testimonials as a WordPress custom post type with the specified visibility and URL behavior.
-- **Scope:** Register `ne_testimonials` during normal plugin loading. Set `public`, `publicly_queryable`, `show_ui`, and `show_in_rest` to `true`; disable its archive and taxonomies; set the published permalink rewrite slug to `testimonials`. Configure `capability_type` as `['testimonial', 'testimonials']` and enable `map_meta_cap`. Define explicit administrative labels, including `menu_name` as “Testimonials,” plus singular and action labels such as “Testimonial,” “Add New Testimonial,” and “Edit Testimonial,” using the `testimonials` text domain.
+- **Scope:** Register `ne_testimonials` during normal plugin loading. Set `public`, `publicly_queryable`, `show_ui`, and `show_in_rest` to `true`; disable its archive and taxonomies; set the published permalink rewrite slug to `testimonials`. Keep REST reads available, but reject REST create and update requests for this post type. Configure `capability_type` as `['testimonial', 'testimonials']` and enable `map_meta_cap`. Define explicit administrative labels, including `menu_name` as “Testimonials,” plus singular and action labels such as “Testimonial,” “Add New Testimonial,” and “Edit Testimonial,” using the `testimonials` text domain.
 - **Dependencies:** Stage 1 Tasks 1.1–1.4 (plugin files, entry point, and initialization).
 - **Acceptance Criteria:**
   - WordPress registers `ne_testimonials` with the specified settings.
+  - REST reads remain available; REST create and update requests for testimonials are rejected.
   - It has no archive or taxonomies, and published testimonials use the `testimonials` URL slug.
   - Its capabilities are generated using the specified capability type and meta capability mapping.
   - The admin sidebar and post type screens use the specified testimonial labels rather than the default “Posts” labels.
@@ -84,41 +85,42 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
 ### Task 3.2 — Add the Administrative Testimonial Meta Box
 
 - **Objective:** Let administrators manage testimonial author details in the standard post editor.
-- **Scope:** Add a server-rendered Meta Box for First Name, Last Name, Email, and Company. Support creating and editing testimonials, provide appropriate labels and context-specific output escaping, and keep testimonial text in the standard `post_content` editor.
+- **Scope:** Disable Gutenberg and remove standard editor support for `ne_testimonials`. Add a server-rendered Meta Box for First Name, Last Name, Email, Company, and testimonial text in a custom plain-text textarea backed by `post_content`. Support creating and editing testimonials, and provide appropriate labels and context-specific output escaping.
 - **Dependencies:** Task 3.1; Stage 2 post type registration and capabilities.
 - **Acceptance Criteria:**
   - The four fields appear in the `ne_testimonials` editor.
   - Administrators can enter and edit all four values.
-  - Testimonial text remains editable through the standard editor.
+  - Gutenberg and the standard editor are unavailable for testimonials; testimonial text is editable through the custom plain-text textarea.
   - Email is available in the admin editor but is not rendered on the frontend.
 
 ### Task 3.3 — Implement Shared Testimonial Validation and Sanitization
 
 - **Objective:** Apply the specification's business rules consistently to testimonial data.
-- **Scope:** Provide reusable server-side validation and appropriate sanitization for administrative creation and editing, designed for reuse by frontend submissions. Require First Name (30 characters), Last Name (30), Email (50 and valid), and Testimonial Text (5000); allow optional Company up to 100 characters. For testimonial text, validate the character limit after removing HTML markup, decoding entities, and counting Unicode characters. Preserve allowed post-content markup using `wp_kses_post()`. Store omitted Company as an empty string.
+- **Scope:** Provide reusable server-side validation and appropriate sanitization for administrative creation/editing and frontend submissions. Require First Name (30 characters), Last Name (30), Email (50 and valid), and Testimonial Text (5000); allow optional Company up to 100 characters. Treat testimonial text as plain text: reject actual HTML markup, normalize line endings, preserve internal line breaks, trim surrounding whitespace, reject empty text, and count the resulting text in Unicode characters. Store omitted Company as an empty string.
 - **Dependencies:** Stage 1 plugin bootstrap; validation must be callable by both the admin save flow and the later frontend submission flow.
 - **Acceptance Criteria:**
   - Server-side validation enforces all required fields, limits, and email validity.
-  - Testimonial text length is measured in Unicode characters using the specified processing order, not bytes.
-  - Safe post-content markup is permitted and unsafe markup is sanitized appropriately.
+  - Testimonial text is plain text; actual HTML markup is rejected, and line-ending, whitespace, and Unicode character-count rules are applied as specified.
   - Company is optional and stored as an empty string when omitted.
   - The same validation rules can be used for admin saves and frontend submissions.
 
 ### Task 3.4 — Persist Administrative Testimonial Data
 
-- **Objective:** Save valid testimonial data through the standard WordPress admin post-save flow.
-- **Scope:** Save the four Meta Box values through the Post Meta API and testimonial text through `post_content`. Integrate shared validation and sanitization. Respect WordPress save contexts and authorization protections. Support editing status and creation date through the standard editor; WordPress assigns the initial creation date.
+- **Objective:** Save all five validated testimonial fields atomically through the WordPress admin post-save flow.
+- **Scope:** On `admin_init`, intercept classic `post.php?action=editpost` requests for testimonials before WordPress dispatches its core edit handler. Verify the standard update nonce and plugin Meta Box nonce, and check the user's create or edit capability. Validate and sanitize all five fields (First Name, Last Name, Email, Company, and testimonial text) before allowing the core save. If any field is invalid, abort the entire save so none of the five fields is persisted or updated, including generated `post_title` and `post_content`; do not partially save valid fields. For Add New, an invalid submission must not create a pending testimonial or any testimonial containing invalid values. Store only whitelisted field and error identifiers in a one-time transient addressed by an opaque token, redirect to the appropriate testimonial screen, and display a mapped field-specific notice only on an authorized testimonial edit screen. On success, keep validated normalized unslashed values in request-local state, assign `wp_slash()`ed testimonial text and generated title to the core form data, then let WordPress process the normal edit flow. In `save_post_ne_testimonials`, consume request-local state scoped to the expected operation and post ID before updating the four metadata fields; do not revalidate raw request input. Pass metadata values to `update_post_meta()` using `wp_slash()`. Preserve an existing testimonial slug on edits; omit `post_name` for the auto-draft so WordPress can generate the initial slug when saved with a status that permits slug generation. Support editing status and creation date through the core editor; WordPress assigns the initial creation date.
 - **Dependencies:** Tasks 3.1–3.3; Stage 2 capabilities.
 - **Acceptance Criteria:**
-  - Valid admin-created and edited testimonials persist the four meta values and testimonial text.
-  - Invalid data is not persisted as valid testimonial data.
+  - A valid admin save persists the four meta values and testimonial text from the same validated request.
+  - If any of the five fields is invalid, the whole save is aborted: no field is partially persisted or updated, including `post_title` and `post_content`.
+  - An invalid Add New submission does not create a pending testimonial or a testimonial containing invalid values.
+  - Validation failures return the user to the appropriate screen and show a mapped field-specific notice only to an authorized user.
   - Initial creation date is assigned by WordPress and can be edited by administrators after creation.
   - Administrators can manage testimonial status through the standard editor.
 
 ### Task 3.5 — Maintain Generated Testimonial Titles
 
 - **Objective:** Keep each testimonial title synchronized with its author's name.
-- **Scope:** Generate `post_title` from First Name and Last Name on creation and whenever either name changes. Prevent independent title editing. Allow WordPress to generate the initial slug from the title and preserve the existing slug on later name changes.
+- **Scope:** Generate `post_title` from First Name and Last Name on creation and whenever either name changes. Prevent independent title editing. For an existing testimonial, supply its existing `post_name` so later name changes preserve the slug. For the Add New auto-draft, omit `post_name` so WordPress can generate the initial slug from the generated title when the post is saved with a status that permits slug generation.
 - **Dependencies:** Tasks 3.1, 3.2, and 3.4.
 - **Acceptance Criteria:**
   - A new testimonial's title is generated from its first and last name.
@@ -151,6 +153,7 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
   - Read-only WP-CLI checks confirmed registration of all four meta keys as single-value strings with REST exposure disabled, all four Meta Box controls, the Author/Excerpt/Status/Date columns, sortable Author and Date columns, first-name/last-name author sort query configuration, and generated title/initial slug values from submitted names.
   - PHP syntax checks passed for `Plugin.php`, `TestimonialValidator.php`, and the new unit test. PHPStan and `git diff --check` passed.
   - The project does not provide a WordPress Test Suite environment. The existing PHPUnit bootstrap loads the regular development site, so no integration claim is made. Persistence through the admin save flow, preservation of a stored slug after later name changes, and list-table interactions in the admin UI remain unverified in the WordPress Test Suite.
+  - These results predate the current plain-text validation and atomic admin-save requirements. The recorded markup/entity validation coverage does not establish compliance with the current rules; update the relevant tests and verify that invalid edits save none of the five fields and invalid Add New submissions create no testimonial.
 
 ### Stage 4 — Plugin Settings
 
