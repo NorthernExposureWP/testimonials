@@ -204,6 +204,13 @@ final class Plugin
 			</p>
 			<?php
 		}
+
+		?>
+		<p>
+			<label for="testimonial_content"><?php esc_html_e( 'Testimonial Text', 'testimonials' ); ?></label>
+			<textarea class="widefat" id="testimonial_content" name="content" rows="10"><?php echo esc_textarea( $post->post_content ); ?></textarea>
+		</p>
+		<?php
 	}
 
 	/**
