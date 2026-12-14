@@ -8,14 +8,9 @@ namespace NorthernExposure\Testimonials;
 final class Plugin
 {
 	/**
-	 * Validation error from the current testimonial editor submission, if any.
-	 */
-	private static ?\WP_Error $testimonial_save_error = null;
-
-	/**
 	 * Validation result for the current authorized testimonial admin save request.
 	 *
-	 * @var array{post_id: int, operation: 'create'|'update', result: array{first_name: string, last_name: string, email: string, company: string, content: string}|\WP_Error}|null
+	 * @var array{post_id: int, operation: string, result: array{first_name: string, last_name: string, email: string, company: string, content: string}|\WP_Error}|null
 	 */
 	private static ?array $testimonial_admin_validation = null;
 
@@ -30,7 +25,6 @@ final class Plugin
 		add_filter( 'rest_pre_insert_ne_testimonials', [ self::class, 'reject_testimonial_rest_write' ], 10, 3 );
 		add_filter( 'use_block_editor_for_post_type', [ self::class, 'disable_testimonial_block_editor' ], 10, 2 );
 		add_action( 'add_meta_boxes_ne_testimonials', [ self::class, 'add_testimonial_meta_box' ] );
-		add_filter( 'wp_insert_post_data', [ self::class, 'filter_testimonial_post_data' ], 10, 4 );
 		add_action( 'save_post_ne_testimonials', [ self::class, 'save_testimonial_meta' ], 10, 2 );
 		add_filter( 'manage_ne_testimonials_posts_columns', [ self::class, 'filter_testimonial_admin_columns' ] );
 		add_action( 'manage_ne_testimonials_posts_custom_column', [ self::class, 'render_testimonial_admin_column' ], 10, 2 );
@@ -114,8 +108,20 @@ final class Plugin
 			'result'    => TestimonialValidator::validate( $data ),
 		];
 
-		if ( is_wp_error( self::$testimonial_admin_validation['result'] ) ) {
+		$validated = self::$testimonial_admin_validation['result'];
+
+		if ( is_wp_error( $validated ) ) {
 			self::redirect_after_invalid_testimonial_save( self::$testimonial_admin_validation );
+			return;
+		}
+
+		$_POST['content']    = wp_slash( $validated['content'] );
+		$_POST['post_title'] = wp_slash( trim( $validated['first_name'] . ' ' . $validated['last_name'] ) );
+
+		if ( 'update' === $operation ) {
+			$_POST['post_name'] = wp_slash( $post->post_name );
+		} else {
+			unset( $_POST['post_name'] );
 		}
 	}
 
@@ -475,60 +481,6 @@ final class Plugin
 	}
 
 	/**
-	 * Validate testimonial editor data and sanitize post content before persistence.
-	 *
-	 * @param array<string, mixed> $data Slashed and sanitized post data.
-	 * @param array<string, mixed> $postarr Sanitized post data.
-	 * @param array<string, mixed> $unsanitized_postarr Original post data.
-	 * @param bool                 $update Whether an existing post is being updated.
-	 * @return array<string, mixed> Post data ready for persistence.
-	 */
-	public static function filter_testimonial_post_data( array $data, array $postarr, array $unsanitized_postarr, bool $update ): array
-	{
-		if ( 'ne_testimonials' !== ( $data['post_type'] ?? '' ) || ! self::is_valid_testimonial_editor_request( $postarr ) ) {
-			return $data;
-		}
-
-		self::$testimonial_save_error = null;
-		$content                        = isset( $data['post_content'] ) && is_string( $data['post_content'] ) ? wp_unslash( $data['post_content'] ) : '';
-		$validated                      = TestimonialValidator::validate( self::get_testimonial_editor_fields( $content ) );
-		$post_id                        = isset( $postarr['ID'] ) ? (int) $postarr['ID'] : 0;
-		$existing_post                  = $post_id > 0 ? get_post( $post_id ) : null;
-
-		if ( is_wp_error( $validated ) ) {
-			self::$testimonial_save_error = $validated;
-			$data['post_content']         = wp_slash( $existing_post instanceof \WP_Post ? $existing_post->post_content : '' );
-			$data['post_title']           = wp_slash( $existing_post instanceof \WP_Post ? $existing_post->post_title : '' );
-
-			return $data;
-		}
-
-		$data['post_content'] = wp_slash( $validated['content'] );
-		$data['post_title']   = wp_slash( trim( $validated['first_name'] . ' ' . $validated['last_name'] ) );
-
-		$previous_first_name = $post_id > 0 ? get_post_meta( $post_id, '_ne_testimonial_first_name', true ) : '';
-		$previous_last_name  = $post_id > 0 ? get_post_meta( $post_id, '_ne_testimonial_last_name', true ) : '';
-		$names_changed       = $previous_first_name !== $validated['first_name'] || $previous_last_name !== $validated['last_name'];
-		$is_initial_save     = ! $update || ( '' === $previous_first_name && '' === $previous_last_name );
-
-		if ( $is_initial_save ) {
-			$data['post_name'] = wp_slash(
-				wp_unique_post_slug(
-					sanitize_title( trim( $validated['first_name'] . ' ' . $validated['last_name'] ) ),
-					$post_id,
-					isset( $data['post_status'] ) ? (string) wp_unslash( $data['post_status'] ) : 'draft',
-					(string) wp_unslash( $data['post_type'] ),
-					isset( $data['post_parent'] ) ? (int) wp_unslash( $data['post_parent'] ) : 0
-				)
-			);
-		} elseif ( $names_changed && $existing_post instanceof \WP_Post ) {
-			$data['post_name'] = wp_slash( $existing_post->post_name );
-		}
-
-		return $data;
-	}
-
-	/**
 	 * Persist validated testimonial metadata after the post has been saved.
 	 *
 	 * @param int     $post_id Saved post ID.
@@ -536,77 +488,31 @@ final class Plugin
 	 */
 	public static function save_testimonial_meta( int $post_id, \WP_Post $post ): void
 	{
-		if ( 'ne_testimonials' !== $post->post_type || ! self::is_valid_testimonial_editor_request( [ 'ID' => $post_id ] ) ) {
+		$validation = self::$testimonial_admin_validation;
+
+		if (
+			'ne_testimonials' !== $post->post_type ||
+			null === $validation ||
+			$post_id !== $validation['post_id']
+		) {
 			return;
 		}
 
-		if ( self::$testimonial_save_error instanceof \WP_Error ) {
-			self::$testimonial_save_error = null;
+		self::$testimonial_admin_validation = null;
 
+		if (
+			! in_array( $validation['operation'], [ 'create', 'update' ], true ) ||
+			is_wp_error( $validation['result'] )
+		) {
 			return;
 		}
 
-		$validated = TestimonialValidator::validate( self::get_testimonial_editor_fields( $post->post_content ) );
+		$validated = $validation['result'];
 
-		if ( is_wp_error( $validated ) ) {
-			return;
-		}
-
-		update_post_meta( $post_id, '_ne_testimonial_first_name', $validated['first_name'] );
-		update_post_meta( $post_id, '_ne_testimonial_last_name', $validated['last_name'] );
-		update_post_meta( $post_id, '_ne_testimonial_email', $validated['email'] );
-		update_post_meta( $post_id, '_ne_testimonial_company', $validated['company'] );
-	}
-
-	/**
-	 * Check that an editor request is authorized and is not an autosave or revision.
-	 *
-	 * @param array<string, mixed> $postarr Post data, optionally including an ID.
-	 */
-	private static function is_valid_testimonial_editor_request( array $postarr ): bool
-	{
-		if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_revision( isset( $postarr['ID'] ) ? (int) $postarr['ID'] : 0 ) ) {
-			return false;
-		}
-
-		$nonce = isset( $_POST['_ne_testimonial_nonce'] ) && is_string( $_POST['_ne_testimonial_nonce'] )
-			? sanitize_text_field( wp_unslash( $_POST['_ne_testimonial_nonce'] ) )
-			: '';
-
-		$post_id = isset( $postarr['ID'] ) ? (int) $postarr['ID'] : 0;
-
-		if ( ! wp_verify_nonce( $nonce, 'save_testimonial_' . $post_id ) ) {
-			return false;
-		}
-
-		return $post_id > 0
-			? current_user_can( 'edit_post', $post_id )
-			: current_user_can( 'edit_testimonials' );
-	}
-
-	/**
-	 * Get the unslashed fields submitted by the testimonial editor.
-	 *
-	 * @param string $content Testimonial content from the post data.
-	 * @return array<string, mixed> Testimonial fields for validation.
-	 */
-	private static function get_testimonial_editor_fields( string $content ): array
-	{
-		$fields = [
-			'first_name' => '_ne_testimonial_first_name',
-			'last_name'  => '_ne_testimonial_last_name',
-			'email'      => '_ne_testimonial_email',
-			'company'    => '_ne_testimonial_company',
-		];
-		$data   = [ 'content' => $content ];
-
-		foreach ( $fields as $key => $request_key ) {
-			$data[ $key ] = isset( $_POST[ $request_key ] ) && is_string( $_POST[ $request_key ] )
-				? wp_unslash( $_POST[ $request_key ] )
-				: '';
-		}
-
-		return $data;
+		update_post_meta( $post_id, '_ne_testimonial_first_name', wp_slash( $validated['first_name'] ) );
+		update_post_meta( $post_id, '_ne_testimonial_last_name', wp_slash( $validated['last_name'] ) );
+		update_post_meta( $post_id, '_ne_testimonial_email', wp_slash( $validated['email'] ) );
+		update_post_meta( $post_id, '_ne_testimonial_company', wp_slash( $validated['company'] ) );
 	}
 
 	/**
