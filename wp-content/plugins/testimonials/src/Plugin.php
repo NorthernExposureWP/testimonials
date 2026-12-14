@@ -18,6 +18,7 @@ final class Plugin
 	public static function init(): void
 	{
 		add_action( 'init', [ self::class, 'register_testimonial_post_type' ] );
+		add_filter( 'rest_pre_insert_ne_testimonials', [ self::class, 'reject_testimonial_rest_write' ], 10, 3 );
 		add_filter( 'use_block_editor_for_post_type', [ self::class, 'disable_testimonial_block_editor' ], 10, 2 );
 		add_action( 'add_meta_boxes_ne_testimonials', [ self::class, 'add_testimonial_meta_box' ] );
 		add_filter( 'wp_insert_post_data', [ self::class, 'filter_testimonial_post_data' ], 10, 4 );
@@ -27,6 +28,27 @@ final class Plugin
 		add_action( 'restrict_manage_posts', [ self::class, 'render_testimonial_status_filter' ], 10, 2 );
 		add_filter( 'manage_edit-ne_testimonials_sortable_columns', [ self::class, 'filter_testimonial_sortable_columns' ] );
 		add_action( 'pre_get_posts', [ self::class, 'sort_testimonials_by_author' ] );
+	}
+
+	/**
+	 * Reject testimonial creation and updates through the REST API.
+	 *
+	 * @param mixed            $prepared_post Prepared post data or an existing error.
+	 * @param \WP_REST_Request $request       REST API request.
+	 * @param bool             $creating      Whether the request creates a post.
+	 * @return \WP_Error Error preventing the REST write.
+	 */
+	public static function reject_testimonial_rest_write( mixed $prepared_post, \WP_REST_Request $request, bool $creating ): mixed
+	{
+		if ( is_wp_error( $prepared_post ) ) {
+			return $prepared_post;
+		}
+
+		return new \WP_Error(
+			'rest_testimonial_write_forbidden',
+			__( 'Testimonials cannot be created or updated through the REST API.', 'testimonials' ),
+			[ 'status' => 403 ]
+		);
 	}
 
 	/**
