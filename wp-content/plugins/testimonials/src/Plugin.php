@@ -18,6 +18,7 @@ final class Plugin
 	public static function init(): void
 	{
 		add_action( 'init', [ self::class, 'register_testimonial_post_type' ] );
+		add_filter( 'use_block_editor_for_post_type', [ self::class, 'disable_testimonial_block_editor' ], 10, 2 );
 		add_action( 'add_meta_boxes_ne_testimonials', [ self::class, 'add_testimonial_meta_box' ] );
 		add_filter( 'wp_insert_post_data', [ self::class, 'filter_testimonial_post_data' ], 10, 4 );
 		add_action( 'save_post_ne_testimonials', [ self::class, 'save_testimonial_meta' ], 10, 2 );
@@ -26,6 +27,18 @@ final class Plugin
 		add_action( 'restrict_manage_posts', [ self::class, 'render_testimonial_status_filter' ], 10, 2 );
 		add_filter( 'manage_edit-ne_testimonials_sortable_columns', [ self::class, 'filter_testimonial_sortable_columns' ] );
 		add_action( 'pre_get_posts', [ self::class, 'sort_testimonials_by_author' ] );
+	}
+
+	/**
+	 * Disable the block editor for testimonials while leaving other post types unchanged.
+	 *
+	 * @param bool   $use_block_editor Whether the block editor is enabled.
+	 * @param string $post_type        Post type being checked.
+	 * @return bool Whether the block editor should be enabled.
+	 */
+	public static function disable_testimonial_block_editor( bool $use_block_editor, string $post_type ): bool
+	{
+		return 'ne_testimonials' === $post_type ? false : $use_block_editor;
 	}
 
 	/**
@@ -361,6 +374,7 @@ final class Plugin
 			]
 		);
 		remove_post_type_support( 'ne_testimonials', 'title' );
+		remove_post_type_support( 'ne_testimonials', 'editor' );
 
 		foreach (
 			[
