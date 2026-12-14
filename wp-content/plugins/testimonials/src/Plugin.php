@@ -25,6 +25,7 @@ final class Plugin
 	public static function init(): void
 	{
 		add_action( 'admin_init', [ self::class, 'intercept_testimonial_admin_save' ], 1 );
+		add_action( 'admin_notices', [ self::class, 'render_testimonial_validation_notice' ] );
 		add_action( 'init', [ self::class, 'register_testimonial_post_type' ] );
 		add_filter( 'rest_pre_insert_ne_testimonials', [ self::class, 'reject_testimonial_rest_write' ], 10, 3 );
 		add_filter( 'use_block_editor_for_post_type', [ self::class, 'disable_testimonial_block_editor' ], 10, 2 );
@@ -112,6 +113,160 @@ final class Plugin
 			'operation' => $operation,
 			'result'    => TestimonialValidator::validate( $data ),
 		];
+
+		if ( is_wp_error( self::$testimonial_admin_validation['result'] ) ) {
+			self::redirect_after_invalid_testimonial_save( self::$testimonial_admin_validation );
+		}
+	}
+
+	/**
+	 * Store a safe validation identifier and redirect before WordPress processes the save.
+	 *
+	 * @param array{post_id: int, operation: 'create'|'update', result: array{first_name: string, last_name: string, email: string, company: string, content: string}|\WP_Error} $validation Current request validation state.
+	 */
+	private static function redirect_after_invalid_testimonial_save( array $validation ): void
+	{
+		$error = $validation['result'];
+		$data  = is_wp_error( $error ) ? $error->get_error_data() : [];
+		$field = is_array( $data ) && isset( $data['field'] ) && is_string( $data['field'] ) ? $data['field'] : '';
+		$code  = is_wp_error( $error ) ? $error->get_error_code() : '';
+		$token = '';
+
+		if ( null !== self::get_testimonial_validation_notice_message( $field, $code ) ) {
+			$token = wp_generate_password( 32, false, false );
+			set_transient(
+				'ne_testimonial_validation_' . $token,
+				[
+					'user_id' => get_current_user_id(),
+					'post_id' => $validation['post_id'],
+					'field'   => $field,
+					'error'   => $code,
+				],
+				5 * MINUTE_IN_SECONDS
+			);
+		}
+
+		$redirect_args = [
+			'post'   => $validation['post_id'],
+			'action' => 'edit',
+		];
+
+		if ( '' !== $token ) {
+			$redirect_args['ne_testimonial_validation_token'] = $token;
+		}
+
+		wp_safe_redirect( add_query_arg( $redirect_args, admin_url( 'post.php' ) ) );
+		exit;
+	}
+
+	/**
+	 * Render and consume a validation notice on the matching authorized testimonial edit screen.
+	 */
+	public static function render_testimonial_validation_notice(): void
+	{
+		global $pagenow;
+
+		if (
+			! isset( $pagenow ) || 'post.php' !== $pagenow ||
+			! isset( $_GET['action'] ) || ! is_string( $_GET['action'] ) || 'edit' !== wp_unslash( $_GET['action'] ) ||
+			! isset( $_GET['post'] ) || ! is_scalar( $_GET['post'] )
+		) {
+			return;
+		}
+
+		$screen  = get_current_screen();
+		$post_id = absint( wp_unslash( $_GET['post'] ) );
+		$post    = get_post( $post_id );
+
+		if (
+			! $screen instanceof \WP_Screen ||
+			'ne_testimonials' !== $screen->post_type ||
+			! $post instanceof \WP_Post || 'ne_testimonials' !== $post->post_type
+		) {
+			return;
+		}
+
+		$can_edit = 'auto-draft' === $post->post_status
+			? current_user_can( 'edit_testimonials' )
+			: current_user_can( 'edit_post', $post_id );
+
+		if ( ! $can_edit || ! isset( $_GET['ne_testimonial_validation_token'] ) || ! is_string( $_GET['ne_testimonial_validation_token'] ) ) {
+			return;
+		}
+
+		$token = wp_unslash( $_GET['ne_testimonial_validation_token'] );
+
+		if ( 1 !== preg_match( '/^[A-Za-z0-9]{32}$/', $token ) ) {
+			return;
+		}
+
+		$transient_key = 'ne_testimonial_validation_' . $token;
+		$notice        = get_transient( $transient_key );
+
+		if (
+			! is_array( $notice ) ||
+			! isset( $notice['user_id'], $notice['post_id'], $notice['field'], $notice['error'] ) ||
+			! is_int( $notice['user_id'] ) || ! is_int( $notice['post_id'] ) ||
+			! is_string( $notice['field'] ) || ! is_string( $notice['error'] ) ||
+			get_current_user_id() !== $notice['user_id'] ||
+			$post_id !== $notice['post_id']
+		) {
+			return;
+		}
+
+		delete_transient( $transient_key );
+		$message = self::get_testimonial_validation_notice_message( $notice['field'], $notice['error'] );
+
+		if ( null === $message ) {
+			return;
+		}
+
+		?>
+		<div class="notice notice-error is-dismissible">
+			<p><?php echo esc_html( $message ); ?></p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Get the translated notice for an explicitly allowed field and validation error pair.
+	 *
+	 * @param string $field Field identifier.
+	 * @param string $code Validation error identifier.
+	 * @return string|null Mapped notice message, or null for an unrecognized pair.
+	 */
+	private static function get_testimonial_validation_notice_message( string $field, string $code ): ?string
+	{
+		$messages = [
+			'first_name' => [
+				'invalid_testimonial_field'   => __( 'First Name must be text.', 'testimonials' ),
+				'missing_testimonial_field'   => __( 'First Name is required.', 'testimonials' ),
+				'testimonial_field_too_long' => __( 'First Name must not exceed 30 characters.', 'testimonials' ),
+			],
+			'last_name'  => [
+				'invalid_testimonial_field'   => __( 'Last Name must be text.', 'testimonials' ),
+				'missing_testimonial_field'   => __( 'Last Name is required.', 'testimonials' ),
+				'testimonial_field_too_long' => __( 'Last Name must not exceed 30 characters.', 'testimonials' ),
+			],
+			'email'      => [
+				'invalid_testimonial_field'   => __( 'Email must be text.', 'testimonials' ),
+				'invalid_testimonial_email'   => __( 'Please enter a valid email address.', 'testimonials' ),
+				'missing_testimonial_field'   => __( 'Email is required.', 'testimonials' ),
+				'testimonial_field_too_long' => __( 'Email must not exceed 50 characters.', 'testimonials' ),
+			],
+			'company'    => [
+				'invalid_testimonial_field'   => __( 'Company must be text.', 'testimonials' ),
+				'testimonial_field_too_long' => __( 'Company must not exceed 100 characters.', 'testimonials' ),
+			],
+			'content'    => [
+				'invalid_testimonial_field'   => __( 'Testimonial Text must be text.', 'testimonials' ),
+				'invalid_testimonial_markup'  => __( 'Testimonial Text must not contain HTML markup.', 'testimonials' ),
+				'missing_testimonial_field'   => __( 'Testimonial Text is required.', 'testimonials' ),
+				'testimonial_field_too_long' => __( 'Testimonial Text must not exceed 5000 characters.', 'testimonials' ),
+			],
+		];
+
+		return $messages[ $field ][ $code ] ?? null;
 	}
 
 	/**
