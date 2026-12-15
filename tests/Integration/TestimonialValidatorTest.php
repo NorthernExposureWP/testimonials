@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NorthernExposure\Testimonials\Tests\Unit;
+namespace NorthernExposure\Testimonials\Tests\Integration;
 
 use NorthernExposure\Testimonials\TestimonialValidator;
 use PHPUnit\Framework\TestCase;
@@ -26,6 +26,15 @@ final class TestimonialValidatorTest extends TestCase
 		self::assertSame( 'Ada', $result['first_name'] );
 		self::assertSame( '', $result['company'] );
 		self::assertSame( "A kind\ntestimonial.", $result['content'] );
+	}
+
+	public function test_it_normalizes_mixed_line_endings_and_preserves_internal_line_breaks(): void
+	{
+		$content = "First line\r\nSecond line\rThird line\nFourth line";
+		$result  = TestimonialValidator::validate( $this->validData( [ 'content' => $content ] ) );
+
+		self::assertIsArray( $result );
+		self::assertSame( "First line\nSecond line\nThird line\nFourth line", $result['content'] );
 	}
 
 	public function test_it_rejects_actual_html_markup_without_stripping_it(): void
