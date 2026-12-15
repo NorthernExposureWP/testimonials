@@ -35,10 +35,9 @@ final class Plugin
 	 *
 	 * @param mixed            $prepared_post Prepared post data or an existing error.
 	 * @param \WP_REST_Request $request       REST API request.
-	 * @param bool             $creating      Whether the request creates a post.
 	 * @return \WP_Error Error preventing the REST write.
 	 */
-	public static function reject_testimonial_rest_write( mixed $prepared_post, \WP_REST_Request $request, bool $creating ): mixed
+	public static function reject_testimonial_rest_write( mixed $prepared_post, \WP_REST_Request $request ): mixed
 	{
 		if ( is_wp_error( $prepared_post ) ) {
 			return $prepared_post;
