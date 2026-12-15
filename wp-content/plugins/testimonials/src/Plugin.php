@@ -21,7 +21,7 @@ final class Plugin
 	{
 		add_action( 'admin_init', [ self::class, 'intercept_testimonial_admin_save' ], 1 );
 		add_action( 'admin_notices', [ self::class, 'render_testimonial_validation_notice' ] );
-		add_action( 'init', [ self::class, 'register_testimonial_post_type' ] );
+		add_action( 'init', [ TestimonialPostType::class, 'register_testimonial_post_type' ] );
 		add_filter( 'rest_pre_insert_ne_testimonials', [ self::class, 'reject_testimonial_rest_write' ], 10, 3 );
 		add_filter( 'use_block_editor_for_post_type', [ self::class, 'disable_testimonial_block_editor' ], 10, 2 );
 		add_action( 'add_meta_boxes_ne_testimonials', [ self::class, 'add_testimonial_meta_box' ] );
@@ -513,60 +513,5 @@ final class Plugin
 		update_post_meta( $post_id, '_ne_testimonial_last_name', wp_slash( $validated['last_name'] ) );
 		update_post_meta( $post_id, '_ne_testimonial_email', wp_slash( $validated['email'] ) );
 		update_post_meta( $post_id, '_ne_testimonial_company', wp_slash( $validated['company'] ) );
-	}
-
-	/**
-	 * Register the testimonial custom post type.
-	 */
-	public static function register_testimonial_post_type(): void
-	{
-		register_post_type(
-			'ne_testimonials',
-			[
-				'labels'             => [
-					'name'               => __( 'Testimonials', 'testimonials' ),
-					'singular_name'      => __( 'Testimonial', 'testimonials' ),
-					'menu_name'          => __( 'Testimonials', 'testimonials' ),
-					'add_new'            => __( 'Add New', 'testimonials' ),
-					'add_new_item'       => __( 'Add New Testimonial', 'testimonials' ),
-					'edit_item'          => __( 'Edit Testimonial', 'testimonials' ),
-					'new_item'           => __( 'New Testimonial', 'testimonials' ),
-					'view_item'          => __( 'View Testimonial', 'testimonials' ),
-					'search_items'       => __( 'Search Testimonials', 'testimonials' ),
-					'not_found'          => __( 'No testimonials found', 'testimonials' ),
-					'not_found_in_trash' => __( 'No testimonials found in Trash', 'testimonials' ),
-				],
-				'public'             => true,
-				'publicly_queryable' => true,
-				'show_ui'            => true,
-				'show_in_rest'       => true,
-				'has_archive'        => false,
-				'taxonomies'         => [],
-				'rewrite'            => [ 'slug' => 'testimonials' ],
-				'capability_type'    => [ 'testimonial', 'testimonials' ],
-				'map_meta_cap'       => true,
-			]
-		);
-		remove_post_type_support( 'ne_testimonials', 'title' );
-		remove_post_type_support( 'ne_testimonials', 'editor' );
-
-		foreach (
-			[
-				'_ne_testimonial_first_name',
-				'_ne_testimonial_last_name',
-				'_ne_testimonial_email',
-				'_ne_testimonial_company',
-			] as $meta_key
-		) {
-			register_post_meta(
-				'ne_testimonials',
-				$meta_key,
-				[
-					'type'         => 'string',
-					'single'       => true,
-					'show_in_rest' => false,
-				]
-			);
-		}
 	}
 }

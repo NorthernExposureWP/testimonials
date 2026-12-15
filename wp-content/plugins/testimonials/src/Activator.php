@@ -12,7 +12,7 @@ final class Activator
 	 */
 	public static function activate(): void
 	{
-		Plugin::register_testimonial_post_type();
+		TestimonialPostType::register_testimonial_post_type();
 
 		$administrator = get_role( 'administrator' );
 
