@@ -2,6 +2,10 @@
 
 namespace NorthernExposure\Testimonials;
 
+use NorthernExposure\Testimonials\Admin\TestimonialAdminListTable;
+use NorthernExposure\Testimonials\Admin\TestimonialAdminSaveHandler;
+use NorthernExposure\Testimonials\Admin\TestimonialMetaBox;
+
 /**
  * Coordinates plugin startup.
  */
@@ -12,18 +16,18 @@ final class Plugin
 	 */
 	public static function init(): void
 	{
-		add_action( 'admin_init', [ \NorthernExposure\Testimonials\Admin\TestimonialAdminSaveHandler::class, 'intercept_testimonial_admin_save' ], 1 );
-		add_action( 'admin_notices', [ \NorthernExposure\Testimonials\Admin\TestimonialAdminSaveHandler::class, 'render_testimonial_validation_notice' ] );
+		add_action( 'admin_init', [ TestimonialAdminSaveHandler::class, 'intercept_testimonial_admin_save' ], 1 );
+		add_action( 'admin_notices', [ TestimonialAdminSaveHandler::class, 'render_testimonial_validation_notice' ] );
 		add_action( 'init', [ TestimonialPostType::class, 'register_testimonial_post_type' ] );
 		add_filter( 'rest_pre_insert_ne_testimonials', [ self::class, 'reject_testimonial_rest_write' ], 10, 3 );
 		add_filter( 'use_block_editor_for_post_type', [ self::class, 'disable_testimonial_block_editor' ], 10, 2 );
-		add_action( 'add_meta_boxes_ne_testimonials', [ \NorthernExposure\Testimonials\Admin\TestimonialMetaBox::class, 'add_testimonial_meta_box' ] );
-		add_action( 'save_post_ne_testimonials', [ \NorthernExposure\Testimonials\Admin\TestimonialAdminSaveHandler::class, 'save_testimonial_meta' ], 10, 2 );
-		add_filter( 'manage_ne_testimonials_posts_columns', [ \NorthernExposure\Testimonials\Admin\TestimonialAdminListTable::class, 'filter_testimonial_admin_columns' ] );
-		add_action( 'manage_ne_testimonials_posts_custom_column', [ \NorthernExposure\Testimonials\Admin\TestimonialAdminListTable::class, 'render_testimonial_admin_column' ], 10, 2 );
-		add_action( 'restrict_manage_posts', [ \NorthernExposure\Testimonials\Admin\TestimonialAdminListTable::class, 'render_testimonial_status_filter' ], 10, 2 );
-		add_filter( 'manage_edit-ne_testimonials_sortable_columns', [ \NorthernExposure\Testimonials\Admin\TestimonialAdminListTable::class, 'filter_testimonial_sortable_columns' ] );
-		add_action( 'pre_get_posts', [ \NorthernExposure\Testimonials\Admin\TestimonialAdminListTable::class, 'sort_testimonials_by_author' ] );
+		add_action( 'add_meta_boxes_ne_testimonials', [ TestimonialMetaBox::class, 'add_testimonial_meta_box' ] );
+		add_action( 'save_post_ne_testimonials', [ TestimonialAdminSaveHandler::class, 'save_testimonial_meta' ], 10, 2 );
+		add_filter( 'manage_ne_testimonials_posts_columns', [ TestimonialAdminListTable::class, 'filter_testimonial_admin_columns' ] );
+		add_action( 'manage_ne_testimonials_posts_custom_column', [ TestimonialAdminListTable::class, 'render_testimonial_admin_column' ], 10, 2 );
+		add_action( 'restrict_manage_posts', [ TestimonialAdminListTable::class, 'render_testimonial_status_filter' ], 10, 2 );
+		add_filter( 'manage_edit-ne_testimonials_sortable_columns', [ TestimonialAdminListTable::class, 'filter_testimonial_sortable_columns' ] );
+		add_action( 'pre_get_posts', [ TestimonialAdminListTable::class, 'sort_testimonials_by_author' ] );
 	}
 
 	/**
@@ -58,8 +62,4 @@ final class Plugin
 	{
 		return 'ne_testimonials' === $post_type ? false : $use_block_editor;
 	}
-
-
-
-
 }
