@@ -41,8 +41,8 @@ final class TestimonialAdminListTable
 		if ( 'testimonial_author' === $column_name ) {
 			$first_name = get_post_meta( $post_id, '_ne_testimonial_first_name', true );
 			$last_name  = get_post_meta( $post_id, '_ne_testimonial_last_name', true );
-			$first_name = is_string( $first_name ) ? $first_name : '';
-			$last_name  = is_string( $last_name ) ? $last_name : '';
+			$first_name = is_string( $first_name ) ? trim( $first_name ) : '';
+			$last_name  = is_string( $last_name ) ? trim( $last_name ) : '';
 			$author     = trim( $first_name . ' ' . $last_name );
 
 			echo '' !== $author ? esc_html( $author ) : '&mdash;';
@@ -53,9 +53,13 @@ final class TestimonialAdminListTable
 		}
 
 		if ( 'testimonial_status' === $column_name ) {
-			echo 'publish' === $post->post_status
-				? esc_html__( 'Published', 'testimonials' )
-				: esc_html__( 'Unpublished', 'testimonials' );
+			if ( 'publish' === $post->post_status ) {
+				echo esc_html__( 'Published', 'testimonials' );
+			} elseif ( 'pending' === $post->post_status ) {
+				echo esc_html__( 'Pending', 'testimonials' );
+			} else {
+				echo esc_html__( 'Unpublished', 'testimonials' );
+			}
 		}
 	}
 
