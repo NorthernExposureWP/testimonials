@@ -42,23 +42,6 @@ final class TestimonialPostType
 		remove_post_type_support( 'ne_testimonials', 'title' );
 		remove_post_type_support( 'ne_testimonials', 'editor' );
 
-		foreach (
-			[
-				'_ne_testimonial_first_name',
-				'_ne_testimonial_last_name',
-				'_ne_testimonial_email',
-				'_ne_testimonial_company',
-			] as $meta_key
-		) {
-			register_post_meta(
-				'ne_testimonials',
-				$meta_key,
-				[
-					'type'         => 'string',
-					'single'       => true,
-					'show_in_rest' => false,
-				]
-			);
-		}
+		TestimonialMeta::register_post_meta();
 	}
 }
