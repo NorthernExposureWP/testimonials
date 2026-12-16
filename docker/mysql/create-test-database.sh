@@ -21,9 +21,8 @@ if [[ "${MYSQL_TEST_USER:-}" != "wordpress_test" ]]; then
 fi
 
 MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql \
-	--protocol=TCP \
-	--host=127.0.0.1 \
-	--user=root <<SQL
+    --protocol=SOCKET \
+    --user=root <<SQL
 CREATE DATABASE IF NOT EXISTS \`wordpress_test\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER IF NOT EXISTS 'wordpress_test'@'%' IDENTIFIED BY '${MYSQL_TEST_PASSWORD}';
 ALTER USER 'wordpress_test'@'%' IDENTIFIED BY '${MYSQL_TEST_PASSWORD}';
