@@ -13,15 +13,30 @@ tests/
 
 `tests/Unit/` and `tests/Integration/` are prepared locations for future tests. They currently contain only `.gitkeep` placeholders; no test cases have been added yet.
 
-Add unit tests under `tests/Unit/` and integration tests under `tests/Integration/`. PHPUnit registers both directories in the root `phpunit.xml`.
+Add unit tests under `tests/Unit/` and integration tests under `tests/Integration/`.
 
 Unit tests use PHPUnit and should not require a WordPress installation or database unless a test specifically needs those services. Integration tests use PHPUnit with the WordPress Test Suite and its test environment. Loading the regular development site's `public/wp-load.php` is not a substitute for the WordPress Test Suite.
 
 ## Running Tests
 
-Install the project-level Composer development dependencies and use the documented Docker environment. Integration tests additionally require the WordPress Test Suite environment and its test database. Exact test database provisioning commands and bootstrap wiring are implementation details; the regular WordPress setup described in the [README](../README.md) alone does not provide the integration test environment.
+Install the project-level Composer development dependencies and use the documented Docker environment. The repository has two PHPUnit configurations: `phpunit.xml` is the default configuration and uses `tests/bootstrap.php`; `phpunit.integration.xml` uses `tests/bootstrap-integration.php` to load the WordPress Test Suite bootstrap. The default configuration does not run Integration tests in the WordPress Test Suite environment. Use `phpunit.integration.xml` for that dedicated suite.
 
-Run all tests:
+### Integration test setup
+
+The Integration tests use the `wordpress_test` database and `wordpress_test`
+database user. Set `MYSQL_TEST_PASSWORD` in `.env` as described in the
+[README setup instructions](../README.md#2-create-environment-file). When using
+a fresh MySQL data volume, provision the test database and user with:
+
+```bash
+docker compose exec -T mysql bash /docker-entrypoint-initdb.d/10-create-test-database.sh
+```
+
+The script uses `MYSQL_TEST_PASSWORD` from the MySQL container environment. This
+provisioning step is required for a fresh MySQL data volume, but does not need to
+be repeated before every test run.
+
+Run the default PHPUnit configuration:
 
 ```bash
 docker compose exec -T \
@@ -29,6 +44,11 @@ docker compose exec -T \
 -w /var/www/html \
 php vendor/bin/phpunit
 ```
+
+This command uses `phpunit.xml`, including its registered Unit and Integration
+directories. Its `tests/bootstrap.php` loads the regular development WordPress
+site, so it does not run Integration tests in the WordPress Test Suite
+environment.
 
 Run only Unit tests:
 
@@ -39,13 +59,10 @@ docker compose exec -T \
 php vendor/bin/phpunit --testsuite Unit
 ```
 
-Run only Integration tests:
+Run Integration tests in the WordPress Test Suite environment:
 
 ```bash
-docker compose exec -T \
--e XDEBUG_MODE=off \
--w /var/www/html \
-php vendor/bin/phpunit --testsuite Integration
+docker compose exec -T -e XDEBUG_MODE=off -w /var/www/html php vendor/bin/phpunit -c phpunit.integration.xml
 ```
 
-The root `phpunit.xml` currently points PHPUnit at `tests/bootstrap.php` and registers the `Unit` and `Integration` suites. The current `tests/bootstrap.php` loads the root Composer autoloader and the regular development installation through `public/wp-load.php`; that setup is not a WordPress Test Suite environment. When implementing the suites, use a lightweight bootstrap for unit tests and configure integration tests to load the WordPress Test Suite. Do not use `public/wp-load.php` as the integration test suite bootstrap.
+The `phpunit.integration.xml` configuration uses `tests/bootstrap-integration.php`, which loads the WordPress Test Suite. It is configured to use the dedicated test database through the environment variables in `compose.yaml` and `tests/wp-tests-config.php`.

@@ -410,7 +410,7 @@ Reject the submission if verification fails or the verification service is unava
 
 ## 13. Testing and Static Analysis
 
-Unit tests use PHPUnit. Integration tests use PHPUnit with the WordPress Test Suite, which provides the isolated WordPress test environment. Loading the regular development site's `public/wp-load.php` is not a substitute for the WordPress Test Suite. The exact test database provisioning commands and test bootstrap wiring are implementation planning details.
+Unit tests use PHPUnit. Integration tests use PHPUnit with the WordPress Test Suite, which provides the isolated WordPress test environment. Loading the regular development site's `public/wp-load.php` is not a substitute for the WordPress Test Suite. See [Testing](TESTING.md) for the operational database setup, provisioning, and test commands.
 
 Use the project-level PHPStan with the WordPress extension. No PHPStan baseline is used. The current repository configuration analyzes plugin code under `wp-content/plugins/`, excludes `vendor/` and `tests/`, and sets analysis level 5 with a 512 MB memory limit through the Composer script. Keep development tooling at project level.
 

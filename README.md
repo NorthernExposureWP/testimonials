@@ -32,6 +32,12 @@ configuration wizard. WordPress uses `MYSQL_DATABASE`, `MYSQL_USER`, and
 `MYSQL_PASSWORD`, with `mysql` as the database host. If you change the database
 name, user, or password in `.env`, use the matching values in the wizard.
 
+`.env.example` also contains the Integration test database settings. Before
+starting MySQL, replace the `MYSQL_TEST_PASSWORD` placeholder in `.env` with a
+password of at least 32 characters using only letters, digits, underscores
+(`_`), and hyphens (`-`). See [Integration test setup](docs/TESTING.md#integration-test-setup)
+for the database provisioning and test commands.
+
 ### 3. Start Docker
 
 ```bash
