@@ -1,4 +1,4 @@
-> **Document status:** Business Requirements approved. Technical Specification draft awaiting final review.
+> **Document status:** Document status: Business Requirements approved. Technical Specification approved.
 # Business Requirements
 ## Testimonials WordPress Plugin — v1.0.0
 

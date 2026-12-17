@@ -2,6 +2,7 @@
 
 namespace NorthernExposure\Testimonials;
 
+use NorthernExposure\Testimonials\Admin\PluginSettings;
 use NorthernExposure\Testimonials\Admin\TestimonialAdminListTable;
 use NorthernExposure\Testimonials\Admin\TestimonialAdminSaveHandler;
 use NorthernExposure\Testimonials\Admin\TestimonialMetaBox;
@@ -16,6 +17,7 @@ final class Plugin
 	 */
 	public static function init(): void
 	{
+		PluginSettings::init();
 		add_action( 'admin_init', [ TestimonialAdminSaveHandler::class, 'intercept_testimonial_admin_save' ], 1 );
 		add_action( 'admin_notices', [ TestimonialAdminSaveHandler::class, 'render_testimonial_validation_notice' ] );
 		add_action( 'init', [ TestimonialPostType::class, 'register_testimonial_post_type' ] );
