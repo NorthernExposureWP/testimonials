@@ -157,9 +157,50 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
 
 ### Stage 4 — Plugin Settings
 
-- **Objective:** Provide the agreed administrative settings and persist validated values.
-- **Expected outcome:** All approved settings are available with their specified defaults and validation.
-- **Main scope:** Settings page, registration, validation, and persistence of all agreed settings.
+- **Objective:** Provide the approved administrative settings through one dedicated settings page and persist validated values in the single `ne_testimonials_settings` option.
+- **Expected outcome:** All eight approved settings are available with their specified keys, types, defaults, validation, and secret-key handling.
+- **Main scope:** Settings API registration, settings page and controls, validation, persistence, and focused verification. Defaults are supplied through Settings API / `get_option()` default handling; activation does not write defaults to the database. Frontend consumption and submission/CAPTCHA behavior remain in their respective later stages.
+
+#### Task 4.1 — Implement and Register the Settings Page
+
+- **Objective:** Register the grouped option and expose the dedicated settings page to users with `manage_options`.
+- **Scope:** Add one focused `NorthernExposure\Testimonials\Admin\PluginSettings` class. Register `ne_testimonials_settings`, its approved defaults, section, and eight fields through WordPress's Settings API. Connect the class through `Plugin::init()`. Do not introduce separate settings classes or implement later-stage behavior.
+- **Expected files:** Create `wp-content/plugins/testimonials/src/Admin/PluginSettings.php`; modify `wp-content/plugins/testimonials/src/Plugin.php`.
+- **Dependencies:** None.
+- **Required tests:** Integration tests verifying option/default registration, settings-page capability, and presence of all specified fields.
+- **Acceptance Criteria:**
+  - The settings page is registered for `manage_options`.
+  - One `ne_testimonials_settings` option contains the approved keys and defaults: `page_title` (`Testimonials`), `per_page` (10), `excerpt_length` (150), `order` (`DESC`), `allow_submissions` (true), `captcha_enabled` (false), `captcha_site_key` (empty string), and `captcha_secret_key` (empty string).
+  - Defaults are available through Settings API / `get_option()` default handling and are not written during activation.
+  - User-facing settings labels use the `testimonials` text domain.
+
+#### Task 4.2 — Render Controls and Validate Saved Values
+
+- **Objective:** Render the approved controls and validate submitted values before persisting the grouped option.
+- **Scope:** Implement appropriate controls for all eight settings, validate types and allowed values, and implement the CAPTCHA secret password, preserve, and explicit-clear behavior.
+- **Expected files:** Modify `wp-content/plugins/testimonials/src/Admin/PluginSettings.php`; add `tests/Integration/PluginSettingsTest.php` or extend the relevant existing integration test file.
+- **Dependencies:** Task 4.1.
+- **Required tests:** Integration tests covering valid and invalid values, numeric boundaries, checkbox behavior, rendered output escaping, password input behavior, and secret preservation and clearing.
+- **Acceptance Criteria:**
+  - `page_title`, `captcha_site_key`, and `captcha_secret_key` are strings.
+  - `per_page` accepts integers from 1 through 100; `excerpt_length` accepts integers from 1 through 1000.
+  - `order` accepts only `DESC` or `ASC`.
+  - `allow_submissions` and `captcha_enabled` are persisted as booleans, including when their checkboxes are unchecked.
+  - The secret key uses a password input that is always rendered empty, even when a value is stored.
+  - An empty secret input preserves the existing secret; a separate clear checkbox explicitly clears it.
+  - Invalid input cannot persist values outside the approved types, ranges, or choices; values are escaped for their output context.
+
+#### Task 4.3 — Verify Stage 4
+
+- **Objective:** Confirm the settings implementation meets the approved decisions and project conventions.
+- **Scope:** Review Stage 4 changes and run focused tests and relevant project checks. Keep verification limited to settings; do not implement or test frontend consumption or submission/CAPTCHA behavior here.
+- **Expected files:** No new files expected; adjust the Stage 4 implementation or tests if verification identifies defects.
+- **Dependencies:** Tasks 4.1–4.2.
+- **Required tests:** Run focused integration tests in the WordPress Test Suite, relevant PHPUnit tests, PHP syntax checks, and documented PHPStan analysis.
+- **Acceptance Criteria:**
+  - Tests cover defaults, option and settings-page registration, access capability, validation, control rendering, and secret preservation/clearing.
+  - Relevant checks pass, and any environment limitation is recorded.
+  - The changes remain scoped to Stage 4 settings.
 
 ### Stage 5 — Frontend Testimonials Listing
 
