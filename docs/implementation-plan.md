@@ -1,6 +1,6 @@
 # Testimonials WordPress Plugin — v1.0.0 Implementation Plan
 
-This roadmap divides implementation into reviewable stages. The Technical Specification is the authoritative source for approved requirements and architecture. Stage 1 is broken into agreed tasks; detailed task breakdowns for Stages 2–9 will be designed and approved separately before implementation of those stages.
+This roadmap divides implementation into reviewable stages. The Technical Specification is the authoritative source for approved requirements and architecture. Detailed task breakdowns for Stages 5–9 will be added later, before implementation of those stages.
 
 ## Overall Implementation Roadmap
 
@@ -10,17 +10,91 @@ This roadmap divides implementation into reviewable stages. The Technical Specif
 - **Expected outcome:** WordPress recognizes a self-contained plugin that can be initialized and activated/deactivated, with its bootstrap verified.
 - **Main scope:** Plugin directory and initial files, plugin-local Composer configuration, entry point, bootstrap class, activation/deactivation classes, and incremental verification.
 
+#### Stage 1 — Project and Plugin Bootstrap: Detailed Tasks
+
+Implement these tasks in order. Keep each task independently reviewable and small enough for a separate Codex assignment. Run relevant checks throughout development; Task 1.6 is the final verification of Stage 1, not the first time these checks are run.
+
+##### Task 1.1 — Plugin Directory Structure
+
+- **Objective:** Create the plugin's initial directory and required files.
+- **Scope:** Create `wp-content/plugins/testimonials/`, add `testimonials.php` with a valid WordPress Plugin Header, and add one `index.php` in the plugin root. Do not create empty directories or files for future functionality, or add `index.php` files to subdirectories.
+- **Dependencies:** None; this establishes the files used by subsequent tasks.
+- **Acceptance Criteria:**
+  - The plugin root directory exists.
+  - The two agreed files exist.
+  - No unnecessary directories or placeholder files have been created.
+
+##### Task 1.2 — Plugin Composer Configuration
+
+- **Objective:** Configure plugin-local runtime autoloading and dependency metadata.
+- **Scope:** Add plugin-local `composer.json` with package name `northernexposure/testimonials`, PHP requirement `^8.4`, namespace `NorthernExposure\Testimonials\` mapped to `src/`, and no runtime dependencies. Keep development dependencies in the repository-level Composer configuration. Do not modify the root `composer.json`.
+- **Dependencies:** Task 1.1.
+- **Acceptance Criteria:**
+  - Plugin-local `composer.json` exists.
+  - The PSR-4 mapping is correct.
+  - Composer validation succeeds.
+  - No unnecessary dependencies are introduced.
+
+##### Task 1.3 — Plugin Entry Point
+
+- **Objective:** Complete the main plugin file as the plugin's runtime entry point.
+- **Scope:** In `testimonials.php`, provide the WordPress Plugin Header and the plugin's main constants, load the plugin-local `vendor/autoload.php`, and load the main `Plugin` bootstrap class. Keep general initialization logic out of the entry point.
+- **Dependencies:** Tasks 1.1 and 1.2.
+- **Acceptance Criteria:**
+  - The entry point performs only the agreed responsibilities.
+  - Runtime autoloading does not depend on the parent project's Composer autoloader.
+  - Register activation and deactivation callbacks using `register_activation_hook()` and `register_deactivation_hook()`, delegating lifecycle logic to the corresponding classes.
+
+##### Task 1.4 — Plugin Initialization
+
+- **Objective:** Implement the central class that coordinates plugin startup.
+- **Scope:** Add `NorthernExposure\Testimonials\Plugin` in `src/Plugin.php`. It initializes plugin components, registers necessary WordPress hooks, and coordinates startup. Do not introduce a Service Container, Service Providers, or other unnecessary architectural layers.
+- **Dependencies:** Tasks 1.1–1.3.
+- **Acceptance Criteria:**
+  - The bootstrap class is autoloadable.
+  - Plugin initialization can be started through the main entry point.
+  - Responsibilities remain consistent with the Technical Specification.
+
+##### Task 1.5 — Activation and Deactivation
+
+- **Objective:** Add lifecycle callbacks with responsibilities in their corresponding classes.
+- **Scope:** Add `Activator` in `src/Activator.php` and `Deactivator` in `src/Deactivator.php`. Register their callbacks from the main plugin file using `register_activation_hook()` and `register_deactivation_hook()`. Keep lifecycle logic in those classes. CPT-related capabilities and rewrite-rule operations belong to the relevant later stage.
+- **Dependencies:** Tasks 1.1–1.4.
+- **Acceptance Criteria:**
+  - Both lifecycle classes are autoloadable.
+  - Activation and deactivation callbacks are registered correctly.
+  - Lifecycle responsibilities are not unnecessarily mixed into the main entry point.
+
+##### Task 1.6 — Bootstrap Verification
+
+- **Objective:** Complete final verification of the Stage 1 bootstrap.
+- **Scope:** Verify plugin-local Composer autoloading, WordPress plugin recognition, activation and deactivation, bootstrap loading, PHPStan analysis, and independence from the root Composer autoloader. Checks are performed incrementally during implementation; this task records final Stage 1 verification.
+- **Dependencies:** Tasks 1.1–1.5.
+- **Acceptance Criteria:**
+  - Plugin-local Composer autoloading works.
+  - WordPress recognizes the plugin.
+  - The plugin activates and deactivates successfully.
+  - The bootstrap class loads without PHP errors or warnings.
+  - PHPStan reports no issues in the plugin code.
+  - Plugin runtime loading does not depend on the root Composer autoloader.
+- **Verification Results (2026-12-09):**
+  - Generated the plugin-local Composer autoloader successfully from its existing `composer.json`; verified `Plugin`, `Activator`, and `Deactivator` autoload without loading the root Composer autoloader.
+  - WordPress recognized the plugin. WP-CLI deactivation and activation both succeeded, and the plugin was left active as it was before verification.
+  - WP-CLI loaded the plugin bootstrap without PHP errors or warnings.
+  - PHP syntax checks passed for the entry point and all three Stage 1 classes.
+  - PHPStan completed with no errors after excluding nested plugin `vendor/` directories, which contain generated Composer files rather than plugin source.
+
 ### Stage 2 — Custom Post Type and Capabilities
 
 - **Objective:** Add the testimonial content type and its agreed access-control and URL behavior.
 - **Expected outcome:** Testimonials have the specified WordPress registration, capabilities, rewrite behavior, and lifecycle integration.
 - **Main scope:** `ne_testimonials` registration, capabilities, rewrite rules, activation behavior, and deactivation behavior.
 
-## Stage 2 — Custom Post Type and Capabilities: Detailed Tasks
+#### Stage 2 — Custom Post Type and Capabilities: Detailed Tasks
 
 Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are prerequisites. The Technical Specification is the authority for post type, capability, and lifecycle behavior.
 
-### Task 2.1 — Register the Testimonial Post Type
+##### Task 2.1 — Register the Testimonial Post Type
 
 - **Objective:** Register testimonials as a WordPress custom post type with the specified visibility and URL behavior.
 - **Scope:** Register `ne_testimonials` during normal plugin loading. Set `public`, `publicly_queryable`, `show_ui`, and `show_in_rest` to `true`; disable its archive and taxonomies; set the published permalink rewrite slug to `testimonials`. Keep REST reads available, but reject REST create and update requests for this post type. Configure `capability_type` as `['testimonial', 'testimonials']` and enable `map_meta_cap`. Define explicit administrative labels, including `menu_name` as “Testimonials,” plus singular and action labels such as “Testimonial,” “Add New Testimonial,” and “Edit Testimonial,” using the `testimonials` text domain.
@@ -33,7 +107,7 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
   - The admin sidebar and post type screens use the specified testimonial labels rather than the default “Posts” labels.
   - Registration does not flush rewrite rules on ordinary requests.
 
-### Task 2.2 — Grant Testimonial Capabilities on Activation
+##### Task 2.2 — Grant Testimonial Capabilities on Activation
 
 - **Objective:** Give the Administrator role the testimonial permissions required by the post type.
 - **Scope:** During plugin activation, grant the ten testimonial-specific primitive capabilities generated by the post type: `edit_testimonials`, `edit_others_testimonials`, `publish_testimonials`, `read_private_testimonials`, `delete_testimonials`, `delete_private_testimonials`, `delete_published_testimonials`, `delete_others_testimonials`, `edit_private_testimonials`, and `edit_published_testimonials`. Do not explicitly grant the general `read` capability or assign the three meta capabilities directly.
@@ -43,7 +117,7 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
   - The `read` capability and the meta capabilities `edit_testimonial`, `read_testimonial`, and `delete_testimonial` are not explicitly added by the plugin.
   - Runtime authorization uses WordPress capabilities rather than role-name checks.
 
-### Task 2.3 — Integrate Rewrite Flushing with Plugin Lifecycle
+##### Task 2.3 — Integrate Rewrite Flushing with Plugin Lifecycle
 
 - **Objective:** Keep testimonial permalinks current when the plugin is activated or deactivated.
 - **Scope:** Ensure the post type is registered before flushing rewrite rules during activation. Flush rewrite rules on activation and deactivation through the existing lifecycle classes. Keep capabilities granted during activation when the plugin is deactivated.
@@ -54,7 +128,7 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
   - Deactivation does not remove capabilities granted during activation.
   - Rewrite rules are not flushed on ordinary requests.
 
-### Task 2.4 — Verify Post Type, Access, and Lifecycle Behavior
+##### Task 2.4 — Verify Post Type, Access, and Lifecycle Behavior
 
 - **Objective:** Confirm the Stage 2 behavior works in the project’s WordPress environment.
 - **Scope:** Verify post type registration and settings, the Administrator’s capabilities after activation, capability-based access, published permalink behavior, and activation/deactivation rewrite flushing. Check the plugin’s PHP syntax and static analysis as applicable.
@@ -72,7 +146,9 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
 - **Expected outcome:** Testimonial fields, generated titles, validation, and persistence follow the Technical Specification.
 - **Main scope:** Post metadata, administrative Meta Box, generated titles, shared validation rules, and data persistence.
 
-### Task 3.1 — Register Testimonial Metadata
+#### Stage 3 — Testimonial Data Management: Detailed Tasks
+
+##### Task 3.1 — Register Testimonial Metadata
 
 - **Objective:** Define the four testimonial fields in WordPress's Post Meta API.
 - **Scope:** Register First Name (`_ne_testimonial_first_name`), Last Name (`_ne_testimonial_last_name`), Email (`_ne_testimonial_email`), and Company (`_ne_testimonial_company`) as single-value string metadata for `ne_testimonials`. Set `show_in_rest` to `false` for all four fields.
@@ -82,7 +158,7 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
   - None of the fields is exposed through the REST API.
   - Email remains available for administrative management.
 
-### Task 3.2 — Add the Administrative Testimonial Meta Box
+##### Task 3.2 — Add the Administrative Testimonial Meta Box
 
 - **Objective:** Let administrators manage testimonial author details in the standard post editor.
 - **Scope:** Disable Gutenberg and remove standard editor support for `ne_testimonials`. Add a server-rendered Meta Box for First Name, Last Name, Email, Company, and testimonial text in a custom plain-text textarea backed by `post_content`. Support creating and editing testimonials, and provide appropriate labels and context-specific output escaping.
@@ -93,7 +169,7 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
   - Gutenberg and the standard editor are unavailable for testimonials; testimonial text is editable through the custom plain-text textarea.
   - Email is available in the admin editor but is not rendered on the frontend.
 
-### Task 3.3 — Implement Shared Testimonial Validation and Sanitization
+##### Task 3.3 — Implement Shared Testimonial Validation and Sanitization
 
 - **Objective:** Apply the specification's business rules consistently to testimonial data.
 - **Scope:** Provide reusable server-side validation and appropriate sanitization for administrative creation/editing and frontend submissions. Require First Name (30 characters), Last Name (30), Email (50 and valid), and Testimonial Text (5000); allow optional Company up to 100 characters. Treat testimonial text as plain text: reject actual HTML markup, normalize line endings, preserve internal line breaks, trim surrounding whitespace, reject empty text, and count the resulting text in Unicode characters. Store omitted Company as an empty string.
@@ -104,7 +180,7 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
   - Company is optional and stored as an empty string when omitted.
   - The same validation rules can be used for admin saves and frontend submissions.
 
-### Task 3.4 — Persist Administrative Testimonial Data
+##### Task 3.4 — Persist Administrative Testimonial Data
 
 - **Objective:** Save all five validated testimonial fields atomically through the WordPress admin post-save flow.
 - **Scope:** On `admin_init`, intercept classic `post.php?action=editpost` requests for testimonials before WordPress dispatches its core edit handler. Verify the standard update nonce and plugin Meta Box nonce, and check the user's create or edit capability. Validate and sanitize all five fields (First Name, Last Name, Email, Company, and testimonial text) before allowing the core save. If any field is invalid, abort the entire save so none of the five fields is persisted or updated, including generated `post_title` and `post_content`; do not partially save valid fields. For Add New, an invalid submission must not create a pending testimonial or any testimonial containing invalid values. Store only whitelisted field and error identifiers in a one-time transient addressed by an opaque token, redirect to the appropriate testimonial screen, and display a mapped field-specific notice only on an authorized testimonial edit screen. On success, keep validated normalized unslashed values in request-local state, assign `wp_slash()`ed testimonial text and generated title to the core form data, then let WordPress process the normal edit flow. In `save_post_ne_testimonials`, consume request-local state scoped to the expected operation and post ID before updating the four metadata fields; do not revalidate raw request input. Pass metadata values to `update_post_meta()` using `wp_slash()`. Preserve an existing testimonial slug on edits; omit `post_name` for the auto-draft so WordPress can generate the initial slug when saved with a status that permits slug generation. Support editing status and creation date through the core editor; WordPress assigns the initial creation date.
@@ -117,7 +193,7 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
   - Initial creation date is assigned by WordPress and can be edited by administrators after creation.
   - Administrators can manage testimonial status through the standard editor.
 
-### Task 3.5 — Maintain Generated Testimonial Titles
+##### Task 3.5 — Maintain Generated Testimonial Titles
 
 - **Objective:** Keep each testimonial title synchronized with its author's name.
 - **Scope:** Generate `post_title` from First Name and Last Name on creation and whenever either name changes. Prevent independent title editing. For an existing testimonial, supply its existing `post_name` so later name changes preserve the slug. For the Add New auto-draft, omit `post_name` so WordPress can generate the initial slug from the generated title when the post is saved with a status that permits slug generation.
@@ -128,7 +204,7 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
   - The title cannot be independently edited.
   - A later name change does not replace the existing slug.
 
-### Task 3.6 — Complete the Testimonial Admin List Table
+##### Task 3.6 — Complete the Testimonial Admin List Table
 
 - **Objective:** Provide the specified overview and routine management controls for testimonials.
 - **Scope:** Configure the CPT list table to show Author, Excerpt, Status, and Date; communicate published versus unpublished status; provide a status filter and sorting by date and author. Retain standard WordPress edit and Trash operations.
@@ -139,7 +215,7 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
   - Administrators can filter by status and sort by date and author.
   - Standard edit and Trash operations work.
 
-### Task 3.7 — Verify Stage 3 Data Management
+##### Task 3.7 — Verify Stage 3 Data Management
 
 - **Objective:** Confirm administrative data management follows the specification.
 - **Scope:** Verify metadata registration, Meta Box behavior, validation and sanitization, persistence, generated titles and slug handling, and list table controls. Add relevant tests in the project's existing PHPUnit structure and run applicable syntax checks and PHPStan analysis. Integration coverage should use the WordPress Test Suite when available; the regular development site's `public/wp-load.php` is not a substitute.
@@ -161,7 +237,9 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
 - **Expected outcome:** All eight approved settings are available with their specified keys, types, defaults, validation, and secret-key handling.
 - **Main scope:** Settings API registration, settings page and controls, validation, persistence, and focused verification. Defaults are supplied through Settings API / `get_option()` default handling; activation does not write defaults to the database. Frontend consumption and submission/CAPTCHA behavior remain in their respective later stages.
 
-#### Task 4.1 — Implement and Register the Settings Page
+#### Stage 4 — Plugin Settings: Detailed Tasks
+
+##### Task 4.1 — Implement and Register the Settings Page
 
 - **Objective:** Register the grouped option and expose the dedicated settings page to users with `manage_options`.
 - **Scope:** Add one focused `NorthernExposure\Testimonials\Admin\PluginSettings` class. Register `ne_testimonials_settings`, its approved defaults, section, and eight fields through WordPress's Settings API. Connect the class through `Plugin::init()`. Do not introduce separate settings classes or implement later-stage behavior.
@@ -174,7 +252,7 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
   - Defaults are available through Settings API / `get_option()` default handling and are not written during activation.
   - User-facing settings labels use the `testimonials` text domain.
 
-#### Task 4.2 — Render Controls and Validate Saved Values
+##### Task 4.2 — Render Controls and Validate Saved Values
 
 - **Objective:** Render the approved controls and validate submitted values before persisting the grouped option.
 - **Scope:** Implement appropriate controls for all eight settings, validate types and allowed values, and implement the CAPTCHA secret password, preserve, and explicit-clear behavior.
@@ -190,7 +268,7 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
   - An empty secret input preserves the existing secret; a separate clear checkbox explicitly clears it.
   - Invalid input cannot persist values outside the approved types, ranges, or choices; values are escaped for their output context.
 
-#### Task 4.3 — Verify Stage 4
+##### Task 4.3 — Verify Stage 4
 
 - **Objective:** Confirm the settings implementation meets the approved decisions and project conventions.
 - **Scope:** Review Stage 4 changes and run focused tests and relevant project checks. Keep verification limited to settings; do not implement or test frontend consumption or submission/CAPTCHA behavior here.
@@ -231,80 +309,6 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
 - **Objective:** Automate checks and production release packaging.
 - **Expected outcome:** GitHub Actions build a self-contained plugin ZIP and publish GitHub Releases for `v*` tags.
 - **Main scope:** GitHub Actions, automated ZIP builds, and GitHub Releases triggered by `v*` tags.
-
-## Stage 1 — Project and Plugin Bootstrap: Detailed Tasks
-
-Implement these tasks in order. Keep each task independently reviewable and small enough for a separate Codex assignment. Run relevant checks throughout development; Task 1.6 is the final verification of Stage 1, not the first time these checks are run.
-
-### Task 1.1 — Plugin Directory Structure
-
-- **Objective:** Create the plugin's initial directory and required files.
-- **Scope:** Create `wp-content/plugins/testimonials/`, add `testimonials.php` with a valid WordPress Plugin Header, and add one `index.php` in the plugin root. Do not create empty directories or files for future functionality, or add `index.php` files to subdirectories.
-- **Dependencies:** None; this establishes the files used by subsequent tasks.
-- **Acceptance Criteria:**
-  - The plugin root directory exists.
-  - The two agreed files exist.
-  - No unnecessary directories or placeholder files have been created.
-
-### Task 1.2 — Plugin Composer Configuration
-
-- **Objective:** Configure plugin-local runtime autoloading and dependency metadata.
-- **Scope:** Add plugin-local `composer.json` with package name `northernexposure/testimonials`, PHP requirement `^8.4`, namespace `NorthernExposure\Testimonials\` mapped to `src/`, and no runtime dependencies. Keep development dependencies in the repository-level Composer configuration. Do not modify the root `composer.json`.
-- **Dependencies:** Task 1.1.
-- **Acceptance Criteria:**
-  - Plugin-local `composer.json` exists.
-  - The PSR-4 mapping is correct.
-  - Composer validation succeeds.
-  - No unnecessary dependencies are introduced.
-
-### Task 1.3 — Plugin Entry Point
-
-- **Objective:** Complete the main plugin file as the plugin's runtime entry point.
-- **Scope:** In `testimonials.php`, provide the WordPress Plugin Header and the plugin's main constants, load the plugin-local `vendor/autoload.php`, and load the main `Plugin` bootstrap class. Keep general initialization logic out of the entry point.
-- **Dependencies:** Tasks 1.1 and 1.2.
-- **Acceptance Criteria:**
-  - The entry point performs only the agreed responsibilities.
-  - Runtime autoloading does not depend on the parent project's Composer autoloader.
-- Register activation and deactivation callbacks using register_activation_hook() and register_deactivation_hook(), delegating lifecycle logic to the corresponding classes.
-
-### Task 1.4 — Plugin Initialization
-
-- **Objective:** Implement the central class that coordinates plugin startup.
-- **Scope:** Add `NorthernExposure\Testimonials\Plugin` in `src/Plugin.php`. It initializes plugin components, registers necessary WordPress hooks, and coordinates startup. Do not introduce a Service Container, Service Providers, or other unnecessary architectural layers.
-- **Dependencies:** Tasks 1.1–1.3.
-- **Acceptance Criteria:**
-  - The bootstrap class is autoloadable.
-  - Plugin initialization can be started through the main entry point.
-  - Responsibilities remain consistent with the Technical Specification.
-
-### Task 1.5 — Activation and Deactivation
-
-- **Objective:** Add lifecycle callbacks with responsibilities in their corresponding classes.
-- **Scope:** Add `Activator` in `src/Activator.php` and `Deactivator` in `src/Deactivator.php`. Register their callbacks from the main plugin file using `register_activation_hook()` and `register_deactivation_hook()`. Keep lifecycle logic in those classes. CPT-related capabilities and rewrite-rule operations belong to the relevant later stage.
-- **Dependencies:** Tasks 1.1–1.4.
-- **Acceptance Criteria:**
-  - Both lifecycle classes are autoloadable.
-  - Activation and deactivation callbacks are registered correctly.
-  - Lifecycle responsibilities are not unnecessarily mixed into the main entry point.
-
-### Task 1.6 — Bootstrap Verification
-
-- **Objective:** Complete final verification of the Stage 1 bootstrap.
-- **Scope:** Verify plugin-local Composer autoloading, WordPress plugin recognition, activation and deactivation, bootstrap loading, PHPStan analysis, and independence from the root Composer autoloader. Checks are performed incrementally during implementation; this task records final Stage 1 verification.
-- **Dependencies:** Tasks 1.1–1.5.
-- **Acceptance Criteria:**
-  - Plugin-local Composer autoloading works.
-  - WordPress recognizes the plugin.
-  - The plugin activates and deactivates successfully.
-  - The bootstrap class loads without PHP errors or warnings.
-  - PHPStan reports no issues in the plugin code.
-  - Plugin runtime loading does not depend on the root Composer autoloader.
-- **Verification Results (2026-12-09):**
-  - Generated the plugin-local Composer autoloader successfully from its existing `composer.json`; verified `Plugin`, `Activator`, and `Deactivator` autoload without loading the root Composer autoloader.
-  - WordPress recognized the plugin. WP-CLI deactivation and activation both succeeded, and the plugin was left active as it was before verification.
-  - WP-CLI loaded the plugin bootstrap without PHP errors or warnings.
-  - PHP syntax checks passed for the entry point and all three Stage 1 classes.
-  - PHPStan completed with no errors after excluding nested plugin `vendor/` directories, which contain generated Composer files rather than plugin source.
 
 ## General Implementation Principles
 
