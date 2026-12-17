@@ -75,17 +75,39 @@ final class TestimonialAdminListTable
 			return;
 		}
 
-		$current_status = isset( $_GET['post_status'] ) && is_string( $_GET['post_status'] )
-			? sanitize_key( wp_unslash( $_GET['post_status'] ) )
+		$current_status = isset( $_GET['testimonial_status'] ) && is_string( $_GET['testimonial_status'] )
+			? sanitize_key( wp_unslash( $_GET['testimonial_status'] ) )
 			: '';
 		?>
 		<label class="screen-reader-text" for="filter-by-testimonial-status"><?php esc_html_e( 'Filter by status', 'testimonials' ); ?></label>
-		<select name="post_status" id="filter-by-testimonial-status">
+		<select name="testimonial_status" id="filter-by-testimonial-status">
 			<option value=""><?php esc_html_e( 'All statuses', 'testimonials' ); ?></option>
 			<option value="publish" <?php selected( $current_status, 'publish' ); ?>><?php esc_html_e( 'Published', 'testimonials' ); ?></option>
-			<option value="pending" <?php selected( $current_status, 'pending' ); ?>><?php esc_html_e( 'Pending', 'testimonials' ); ?></option>
+			<option value="unpublished" <?php selected( $current_status, 'unpublished' ); ?>><?php esc_html_e( 'Unpublished', 'testimonials' ); ?></option>
 		</select>
 		<?php
+	}
+
+	/**
+	 * Apply the selected business status to the testimonial admin main query.
+	 *
+	 * @param \WP_Query $query Main WordPress query.
+	 */
+	public static function filter_testimonial_admin_query_by_status( \WP_Query $query ): void
+	{
+		if ( ! is_admin() || ! $query->is_main_query() || 'ne_testimonials' !== $query->get( 'post_type' ) ) {
+			return;
+		}
+
+		$status = isset( $_GET['testimonial_status'] ) && is_string( $_GET['testimonial_status'] )
+			? sanitize_key( wp_unslash( $_GET['testimonial_status'] ) )
+			: '';
+
+		if ( 'publish' === $status ) {
+			$query->set( 'post_status', 'publish' );
+		} elseif ( 'unpublished' === $status ) {
+			$query->set( 'post_status', [ 'pending', 'draft' ] );
+		}
 	}
 
 	/**

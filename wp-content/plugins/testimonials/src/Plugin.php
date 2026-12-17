@@ -27,6 +27,7 @@ final class Plugin
 		add_action( 'manage_ne_testimonials_posts_custom_column', [ TestimonialAdminListTable::class, 'render_testimonial_admin_column' ], 10, 2 );
 		add_action( 'restrict_manage_posts', [ TestimonialAdminListTable::class, 'render_testimonial_status_filter' ], 10, 2 );
 		add_filter( 'manage_edit-ne_testimonials_sortable_columns', [ TestimonialAdminListTable::class, 'filter_testimonial_sortable_columns' ] );
+		add_action( 'pre_get_posts', [ TestimonialAdminListTable::class, 'filter_testimonial_admin_query_by_status' ] );
 		add_action( 'pre_get_posts', [ TestimonialAdminListTable::class, 'sort_testimonials_by_author' ] );
 	}
 

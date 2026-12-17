@@ -67,27 +67,55 @@ final class TestimonialAdminListTableTest extends \WP_UnitTestCase
 		$original_get = $_GET;
 
 		try {
-			$_GET['post_status'] = 'pending';
-			$output              = $this->renderStatusFilter( 'ne_testimonials', 'top' );
+			$_GET['testimonial_status'] = 'unpublished';
+			$output                    = $this->renderStatusFilter( 'ne_testimonials', 'top' );
 
-			self::assertStringContainsString( '<select name="post_status" id="filter-by-testimonial-status">', $output );
+			self::assertStringContainsString( '<select name="testimonial_status" id="filter-by-testimonial-status">', $output );
 			self::assertStringContainsString( '<option value="">All statuses</option>', $output );
 			self::assertStringContainsString( '<option value="publish" >Published</option>', $output );
-			self::assertMatchesRegularExpression( '~<option value="pending"\s+selected=(?:\'selected\'|"selected")>Pending</option>~', $output );
+			self::assertMatchesRegularExpression( '~<option value="unpublished"\s+selected=(?:\'selected\'|"selected")>Unpublished</option>~', $output );
+			self::assertStringNotContainsString( '>Pending</option>', $output );
 
-			$_GET['post_status'] = 'publish';
-			$published_output    = $this->renderStatusFilter( 'ne_testimonials', 'top' );
+			$_GET['testimonial_status'] = 'publish';
+			$published_output           = $this->renderStatusFilter( 'ne_testimonials', 'top' );
 			self::assertMatchesRegularExpression( '~<option value="publish"\s+selected=(?:\'selected\'|"selected")>Published</option>~', $published_output );
 
-			unset( $_GET['post_status'] );
-			$unselected_output = $this->renderStatusFilter( 'ne_testimonials', 'top' );
+			unset( $_GET['testimonial_status'] );
+			$unselected_output          = $this->renderStatusFilter( 'ne_testimonials', 'top' );
 			self::assertStringContainsString( '<option value="">All statuses</option>', $unselected_output );
-			self::assertStringContainsString( '<option value="pending" >Pending</option>', $unselected_output );
+			self::assertStringContainsString( '<option value="unpublished" >Unpublished</option>', $unselected_output );
 
 			self::assertSame( '', $this->renderStatusFilter( 'ne_testimonials', 'bottom' ) );
 			self::assertSame( '', $this->renderStatusFilter( 'post', 'top' ) );
 		} finally {
 			$_GET = $original_get;
+		}
+	}
+
+	public function test_it_filters_the_admin_main_query_by_business_status(): void
+	{
+		$published_id     = $this->createTestimonial( 'Ada', 'Lovelace', 'publish' );
+		$pending_id       = $this->createTestimonial( 'Grace', 'Hopper', 'pending' );
+		$draft_id         = $this->createTestimonial( 'Katherine', 'Johnson', 'draft' );
+		$administrator_id   = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$administrator      = get_user_by( 'id', $administrator_id );
+		self::assertInstanceOf( \WP_User::class, $administrator );
+		$administrator->add_cap( 'edit_testimonials' );
+		$original_user_id = get_current_user_id();
+		wp_set_current_user( $administrator_id );
+
+		try {
+			self::assertSame( [ $published_id ], $this->queryAdminTestimonialsByBusinessStatus( 'publish' ) );
+			self::assertEqualsCanonicalizing(
+				[ $pending_id, $draft_id ],
+				$this->queryAdminTestimonialsByBusinessStatus( 'unpublished' )
+			);
+			self::assertEqualsCanonicalizing(
+				[ $published_id, $pending_id, $draft_id ],
+				$this->queryAdminTestimonialsByBusinessStatus( null )
+			);
+		} finally {
+			wp_set_current_user( $original_user_id );
 		}
 	}
 
@@ -164,18 +192,56 @@ final class TestimonialAdminListTableTest extends \WP_UnitTestCase
 		return is_string( $output ) ? $output : '';
 	}
 
-	private function createTestimonial( string $first_name, string $last_name ): int
+	private function createTestimonial( string $first_name, string $last_name, string $status = 'publish' ): int
 	{
 		$post_id = self::factory()->post->create(
 			[
 				'post_type'   => 'ne_testimonials',
-				'post_status' => 'publish',
+				'post_status' => $status,
 			]
 		);
 		update_post_meta( $post_id, '_ne_testimonial_first_name', $first_name );
 		update_post_meta( $post_id, '_ne_testimonial_last_name', $last_name );
 
 		return $post_id;
+	}
+
+	/**
+	 * Exercise the standard admin list query construction with the business filter request.
+	 *
+	 * @return list<int> Queried testimonial IDs.
+	 */
+	private function queryAdminTestimonialsByBusinessStatus( ?string $status ): array
+	{
+		$original_get        = $_GET;
+		$original_screen     = $GLOBALS['current_screen'] ?? null;
+		$original_wp_query   = $GLOBALS['wp_query'] ?? null;
+		$original_main_query = $GLOBALS['wp_the_query'] ?? null;
+
+		try {
+			$_GET = [
+				'post_type' => 'ne_testimonials',
+				'm'         => '0',
+				'paged'     => '1',
+			];
+
+			if ( null !== $status ) {
+				$_GET['testimonial_status'] = $status;
+			}
+
+			set_current_screen( 'edit-ne_testimonials' );
+			$GLOBALS['wp_query']     = new \WP_Query();
+			$GLOBALS['wp_the_query'] = $GLOBALS['wp_query'];
+
+			wp_edit_posts_query();
+
+			return wp_list_pluck( $GLOBALS['wp_the_query']->posts, 'ID' );
+		} finally {
+			$_GET                     = $original_get;
+			$GLOBALS['current_screen'] = $original_screen;
+			$GLOBALS['wp_query']       = $original_wp_query;
+			$GLOBALS['wp_the_query']   = $original_main_query;
+		}
 	}
 
 	/**

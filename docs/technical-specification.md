@@ -166,7 +166,7 @@ The list must contain the following columns:
 - Status.
 - Creation date.
 
-The status column must distinguish between published and unpublished testimonials.
+The status column must distinguish between published and unpublished testimonials. The list table's business status filter must provide exactly two choices: Published and Unpublished. Published selects WordPress `publish` posts. Unpublished selects both WordPress `pending` and `draft` posts. With no business status selected, the standard WordPress admin list query must show all testimonial statuses accessible to the Administrator.
 
 Clicking a testimonial in the list must open its editing screen.
 
@@ -201,14 +201,12 @@ Editing a published testimonial must not require temporarily changing its status
 
 #### 5.5. Testimonial statuses
 
-The plugin must support two statuses:
+Testimonials have two business states, represented by the following WordPress post statuses:
 
-- `pending` — unpublished testimonial awaiting moderation.
-- `publish` — published testimonial visible on the frontend.
+- Published — WordPress `publish`; visible to website visitors.
+- Unpublished — WordPress `pending` (awaiting moderation) or `draft` (not published).
 
-Administrators must be able to change the status of any testimonial in either direction.
-
-A separate `draft` status is not required.
+Administrators must be able to change a testimonial between the Published and Unpublished business states. Keep WordPress's built-in post statuses; do not register custom statuses.
 
 #### 5.6. Deleting testimonials
 
