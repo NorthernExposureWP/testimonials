@@ -307,21 +307,22 @@ Implement these tasks in order. Use the existing grouped settings and WordPress 
 ##### Task 5.2 — Query and Render Published Testimonials
 
 - **Objective:** Display testimonial details with the approved sort order and date format.
-- **Scope:** Use `WP_Query` for `ne_testimonials`, explicitly restricted to `publish`; apply the configured `order` setting to `post_date`. Render first and last name, company when non-empty, content, and `post_date` formatted using the WordPress General date format. Escape all dynamic output for its context, preserve plain-text line breaks, and never render email metadata. Enqueue the listing JavaScript only when the shortcode is present; do not enqueue it across unrelated frontend pages.
-- **Expected files:** Modify `wp-content/plugins/testimonials/src/TestimonialsShortcode.php`; create `wp-content/plugins/testimonials/assets/js/testimonials-listing.js`; extend `tests/Integration/TestimonialsShortcodeTest.php`.
+- **Scope:** Use `WP_Query` for `ne_testimonials`, explicitly restricted to `publish`, and apply the configured `per_page` and `order` settings to a query ordered by `post_date`. Render each testimonial as an `<article>` with a heading for the author's full name, optional company, `<time datetime="...">` creation date, and a dedicated content container. Keep the existing outer wrapper and heading. Use consistent `ne-testimonials__*` and `ne-testimonial__*` classes. Format the displayed date using the WordPress General date format. Escape all dynamic output for its context, preserve plain-text line breaks, and never render email metadata. Do not create or enqueue JavaScript in this task; Task 5.3 creates and enqueues it for the expansion interaction, ideally only when at least one testimonial needs expansion.
+- **Expected files:** Modify `wp-content/plugins/testimonials/src/TestimonialsShortcode.php`; extend `tests/Integration/TestimonialsShortcodeTest.php`.
 - **Dependencies:** Task 5.1.
-- **Required tests:** Integration coverage for published visibility, exclusion of pending/draft/private/trash testimonials, configured ordering by `post_date`, metadata rendering, omitted company, date format, output escaping, email privacy, and conditional script enqueueing.
+- **Required tests:** Integration coverage for published visibility when published, pending, draft, private, and trashed testimonials coexist; configured page size and ordering by `post_date`; semantic markup and metadata rendering; omitted company; machine-readable and displayed date formats; output escaping and plain-text line breaks; and email privacy. Verify Task 5.2 does not register or enqueue a listing script.
 - **Acceptance Criteria:**
   - Only posts whose WordPress status is exactly `publish` are displayed.
   - Sorting follows the existing `order` setting and uses creation date (`post_date`).
+  - The query respects the existing `per_page` setting.
   - The displayed date follows the General Settings date format.
-  - The frontend shows names, optional company, and plain-text testimonial content, but never email addresses.
-  - The script is enqueued only on a page containing the shortcode.
+  - Each testimonial uses the approved semantic structure and consistent CSS classes; the frontend shows names, optional company, and plain-text testimonial content, but never email addresses.
+  - Task 5.2 creates or enqueues no JavaScript asset.
 
 ##### Task 5.3 — Implement Configured Excerpts and Inline Expansion
 
 - **Objective:** Show complete short testimonials and provide inline expansion for longer ones.
-- **Scope:** Use WordPress `wp_trim_words()` with the existing `excerpt_length` setting. When the content exceeds the configured word threshold, render the excerpt, the complete escaped text in initially hidden markup, and a translated `Show full text` link. Add the vanilla JavaScript interaction to reveal the complete text and remove the link. No request or collapse behavior is required.
+- **Scope:** Use WordPress `wp_trim_words()` with the existing `excerpt_length` setting. When the content exceeds the configured word threshold, render the excerpt, the complete escaped text in initially hidden markup, and a translated `Show full text` link. Add the vanilla JavaScript asset and interaction to reveal the complete text and remove the link, enqueueing the asset only when at least one testimonial on the page needs expansion. No request or collapse behavior is required.
 - **Expected files:** Modify `wp-content/plugins/testimonials/src/TestimonialsShortcode.php` and `wp-content/plugins/testimonials/assets/js/testimonials-listing.js`; extend `tests/Integration/TestimonialsShortcodeTest.php`.
 - **Dependencies:** Task 5.2.
 - **Required tests:** Integration tests for below, at, and above-threshold content; confirm complete text exists in the initial HTML; check translated link text and independent behavior for multiple testimonials on the page.
