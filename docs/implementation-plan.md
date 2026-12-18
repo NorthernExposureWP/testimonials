@@ -286,6 +286,73 @@ Implement these tasks in order. The Stage 1 bootstrap and lifecycle classes are 
 - **Expected outcome:** Visitors can browse the listing with configured excerpts, inline full-text expansion, sorting, and pagination.
 - **Main scope:** Shortcode, published testimonials display, excerpts, full-text expansion, sorting, and pagination.
 
+#### Stage 5 — Frontend Testimonials Listing: Detailed Tasks
+
+Implement these tasks in order. Use the existing grouped settings and WordPress APIs. This stage implements the listing only; the submission link and form are added in Stage 6.
+
+##### Task 5.1 — Register the Testimonials Shortcode
+
+- **Objective:** Provide the agreed `[NE_TESTIMONIALS]` entry point and configurable listing heading.
+- **Scope:** Add one focused frontend shortcode component and connect it through `Plugin::init()`. Return markup from the shortcode callback. Read the existing `page_title` setting and its default. Assume one shortcode instance per page. Do not create a page or implement submission controls.
+- **Expected files:** Create `wp-content/plugins/testimonials/src/TestimonialsShortcode.php`; modify `wp-content/plugins/testimonials/src/Plugin.php`; create `tests/Integration/TestimonialsShortcodeTest.php`.
+- **Dependencies:** Stage 4 settings implementation.
+- **Required tests:** WordPress integration tests for shortcode registration, configurable/default heading, empty results, and returned (not directly printed) markup.
+- **Acceptance Criteria:**
+  - WordPress recognizes `[NE_TESTIMONIALS]` and its callback returns the listing markup.
+  - The heading uses `page_title` and falls back to the approved default.
+  - No page is created automatically and no submission UI is introduced in this task.
+
+##### Task 5.2 — Query and Render Published Testimonials
+
+- **Objective:** Display testimonial details with the approved sort order and date format.
+- **Scope:** Use `WP_Query` for `ne_testimonials`, explicitly restricted to `publish`; apply the configured `order` setting to `post_date`. Render first and last name, company when non-empty, content, and `post_date` formatted using the WordPress General date format. Escape all dynamic output for its context, preserve plain-text line breaks, and never render email metadata. Enqueue the listing JavaScript only when the shortcode is present; do not enqueue it across unrelated frontend pages.
+- **Expected files:** Modify `wp-content/plugins/testimonials/src/TestimonialsShortcode.php`; create `wp-content/plugins/testimonials/assets/js/testimonials-listing.js`; extend `tests/Integration/TestimonialsShortcodeTest.php`.
+- **Dependencies:** Task 5.1.
+- **Required tests:** Integration coverage for published visibility, exclusion of pending/draft/private/trash testimonials, configured ordering by `post_date`, metadata rendering, omitted company, date format, output escaping, email privacy, and conditional script enqueueing.
+- **Acceptance Criteria:**
+  - Only posts whose WordPress status is exactly `publish` are displayed.
+  - Sorting follows the existing `order` setting and uses creation date (`post_date`).
+  - The displayed date follows the General Settings date format.
+  - The frontend shows names, optional company, and plain-text testimonial content, but never email addresses.
+  - The script is enqueued only on a page containing the shortcode.
+
+##### Task 5.3 — Implement Configured Excerpts and Inline Expansion
+
+- **Objective:** Show complete short testimonials and provide inline expansion for longer ones.
+- **Scope:** Use WordPress `wp_trim_words()` with the existing `excerpt_length` setting. When the content exceeds the configured word threshold, render the excerpt, the complete escaped text in initially hidden markup, and a translated `Show full text` link. Add the vanilla JavaScript interaction to reveal the complete text and remove the link. No request or collapse behavior is required.
+- **Expected files:** Modify `wp-content/plugins/testimonials/src/TestimonialsShortcode.php` and `wp-content/plugins/testimonials/assets/js/testimonials-listing.js`; extend `tests/Integration/TestimonialsShortcodeTest.php`.
+- **Dependencies:** Task 5.2.
+- **Required tests:** Integration tests for below, at, and above-threshold content; confirm complete text exists in the initial HTML; check translated link text and independent behavior for multiple testimonials on the page.
+- **Acceptance Criteria:**
+  - Content at or below the configured word threshold is displayed in full without an expansion link.
+  - Longer content uses `wp_trim_words()`, has complete content present in the HTML, and initially hides that full content.
+  - Activating `Show full text` reveals the full content inline and removes the link without an HTTP request or toggle-back behavior.
+
+##### Task 5.4 — Add Pagination Using the Dedicated Query Parameter
+
+- **Objective:** Allow visitors to navigate the configured number of published testimonials per page.
+- **Scope:** Apply the existing `per_page` setting and use a dedicated `testimonial_page` URL query parameter for the listing page number. Generate navigation with WordPress pagination APIs and preserve the containing page URL. Assume one shortcode instance per page; do not add a setting or support multiple independent listings on one page.
+- **Expected files:** Modify `wp-content/plugins/testimonials/src/TestimonialsShortcode.php`; extend `tests/Integration/TestimonialsShortcodeTest.php`.
+- **Dependencies:** Task 5.2.
+- **Required tests:** Integration tests for configured page size, first/middle/last pages, correct ordering across page boundaries, invalid/out-of-range page values, and suppression of pagination when only one page exists.
+- **Acceptance Criteria:**
+  - The listing uses the configured `per_page` value.
+  - Page navigation uses the `testimonial_page` parameter and returns the correct ordered published results for each page.
+  - Invalid page values cannot expose non-published records or produce malformed pagination.
+  - Pagination controls are omitted when there is only one result page.
+
+##### Task 5.5 — Verify Stage 5
+
+- **Objective:** Confirm the frontend listing meets the specification and this task breakdown.
+- **Scope:** Review Stage 5 changes and run focused WordPress integration tests, relevant PHP syntax checks, and documented PHPStan analysis. Keep verification limited to listing behavior; do not implement the Stage 6 submission form or Stage 7 CAPTCHA behavior.
+- **Expected files:** No new files expected; adjust Stage 5 source or tests if verification identifies defects.
+- **Dependencies:** Tasks 5.1–5.4.
+- **Required tests:** Run the focused WordPress Test Suite integration tests for shortcode output, published-only querying, excerpts, expansion markup, conditional script enqueueing, and pagination, plus applicable syntax and static-analysis checks.
+- **Acceptance Criteria:**
+  - Tests cover the Stage 5 acceptance criteria above.
+  - Relevant checks pass, and any environment limitation is recorded.
+  - The implementation introduces no settings, dependencies, or submission/CAPTCHA behavior beyond the approved scope.
+
 ### Stage 6 — Frontend Submission Form
 
 - **Objective:** Let visitors submit testimonials for administrator moderation.
