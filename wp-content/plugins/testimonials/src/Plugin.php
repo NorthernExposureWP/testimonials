@@ -6,6 +6,7 @@ use NorthernExposure\Testimonials\Admin\PluginSettings;
 use NorthernExposure\Testimonials\Admin\TestimonialAdminListTable;
 use NorthernExposure\Testimonials\Admin\TestimonialAdminSaveHandler;
 use NorthernExposure\Testimonials\Admin\TestimonialMetaBox;
+use NorthernExposure\Testimonials\TestimonialsShortcode;
 
 /**
  * Coordinates plugin startup.
@@ -17,6 +18,7 @@ final class Plugin
 	 */
 	public static function init(): void
 	{
+		TestimonialsShortcode::init();
 		PluginSettings::init();
 		add_action( 'admin_init', [ TestimonialAdminSaveHandler::class, 'intercept_testimonial_admin_save' ], 1 );
 		add_action( 'admin_notices', [ TestimonialAdminSaveHandler::class, 'render_testimonial_validation_notice' ] );

@@ -293,13 +293,15 @@ Implement these tasks in order. Use the existing grouped settings and WordPress 
 ##### Task 5.1 — Register the Testimonials Shortcode
 
 - **Objective:** Provide the agreed `[NE_TESTIMONIALS]` entry point and configurable listing heading.
-- **Scope:** Add one focused frontend shortcode component and connect it through `Plugin::init()`. Return markup from the shortcode callback. Read the existing `page_title` setting and its default. Assume one shortcode instance per page. Do not create a page or implement submission controls.
+- **Scope:** Add one focused frontend shortcode component and connect it through `Plugin::init()`. The callback returns only the listing wrapper and configured heading; it must not print output directly. Read `page_title` from the existing grouped settings option, falling back to `Testimonials` if the option is missing or not an array, or if `page_title` is missing, not a string, or empty after trimming. Assume one shortcode instance per page. Do not query testimonials, render an empty-results message, create a page, or implement submission controls. Task 5.2 owns the query and empty-results state.
 - **Expected files:** Create `wp-content/plugins/testimonials/src/TestimonialsShortcode.php`; modify `wp-content/plugins/testimonials/src/Plugin.php`; create `tests/Integration/TestimonialsShortcodeTest.php`.
 - **Dependencies:** Stage 4 settings implementation.
-- **Required tests:** WordPress integration tests for shortcode registration, configurable/default heading, empty results, and returned (not directly printed) markup.
+- **Required tests:** WordPress integration tests for shortcode registration, configurable/default heading, the heading-only listing wrapper when no testimonials are present, and the callback's return-only contract (capture output while invoking it and assert that nothing was printed).
 - **Acceptance Criteria:**
   - WordPress recognizes `[NE_TESTIMONIALS]` and its callback returns the listing markup.
-  - The heading uses `page_title` and falls back to the approved default.
+  - The heading uses a non-empty string `page_title` and falls back to `Testimonials` for missing/malformed option data or a missing, non-string, or blank heading.
+  - With no testimonials, the shortcode returns only the listing wrapper and heading; it does not render an empty-results message. Task 5.2 adds and tests that message.
+  - The callback returns markup and prints nothing directly.
   - No page is created automatically and no submission UI is introduced in this task.
 
 ##### Task 5.2 — Query and Render Published Testimonials

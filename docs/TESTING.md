@@ -19,7 +19,7 @@ Unit tests use PHPUnit and should not require a WordPress installation or databa
 
 ## Running Tests
 
-Install the project-level Composer development dependencies and use the documented Docker environment. The repository has two PHPUnit configurations: `phpunit.xml` is the default configuration and uses `tests/bootstrap.php`; `phpunit.integration.xml` uses `tests/bootstrap-integration.php` to load the WordPress Test Suite bootstrap. The default configuration does not run Integration tests in the WordPress Test Suite environment. Use `phpunit.integration.xml` for that dedicated suite.
+Install the project-level Composer development dependencies and use the documented Docker environment. The repository has two PHPUnit configurations: `phpunit.xml` is the default configuration and uses `tests/bootstrap.php`; `phpunit.integration.xml` uses `tests/bootstrap-integration.php` to load the WordPress Test Suite bootstrap. The default bootstrap loads the regular development WordPress site, not the WordPress Test Suite, so it cannot run tests that extend `WP_UnitTestCase`. Use the `Unit` suite with the default configuration and `phpunit.integration.xml` for integration tests.
 
 ### Integration test setup
 
@@ -36,7 +36,7 @@ The script uses `MYSQL_TEST_PASSWORD` from the MySQL container environment. This
 provisioning step is required for a fresh MySQL data volume, but does not need to
 be repeated before every test run.
 
-Run the default PHPUnit configuration:
+Run tests in the `Unit` suite with the default PHPUnit configuration:
 
 ```bash
 docker compose exec -T \
@@ -45,10 +45,11 @@ docker compose exec -T \
 php vendor/bin/phpunit
 ```
 
-This command uses `phpunit.xml`, including its registered Unit and Integration
-directories. Its `tests/bootstrap.php` loads the regular development WordPress
-site, so it does not run Integration tests in the WordPress Test Suite
-environment.
+The bare `phpunit` command uses `phpunit.xml`, which discovers tests in both
+the `Unit` and `Integration` directories. Its `tests/bootstrap.php` loads the
+regular development WordPress site and does not define `WP_UnitTestCase`, so
+running the bare command can fail when it discovers integration tests. Use
+`--testsuite Unit` to run tests with this bootstrap.
 
 Run only Unit tests:
 
